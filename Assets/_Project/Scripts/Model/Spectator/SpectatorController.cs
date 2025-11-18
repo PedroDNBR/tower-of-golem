@@ -151,7 +151,7 @@ namespace TW
         }
 
         bool usingAnalogic = false;
-        bool usingMouse = true;
+        // bool usingMouse = true;
 
         private void LateUpdate()
         {
@@ -166,12 +166,12 @@ namespace TW
             if (analogAmout > 0 && !usingAnalogic)
             {
                 usingAnalogic = true;
-                usingMouse = false;
+                // usingMouse = false;
             }
             else if (mouseAim != lastMouseAim)
             {
                 usingAnalogic = false;
-                usingMouse = true;
+                // usingMouse = true;
             }
 
             lastMouseAim = mouseAim;

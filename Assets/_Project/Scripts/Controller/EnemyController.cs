@@ -1,3 +1,4 @@
+using System;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -35,23 +36,42 @@ namespace TW
             enemyAttackSpawner = GetComponentInChildren<EnemyAttackSpawner>();
             switchStateAnimator = GetComponentInChildren<SwitchStateAnimator>();
             changeHealthValuesAnimator = GetComponentInChildren<ChangeHealthValuesAnimator>();
-
-            if (DialogueMenu.instance != null)
-            {
-                baseAI.enabled = false;
-                DialogueMenu.instance.OnDialogStarted += () => 
-                { 
-                    if(baseAI != null) baseAI.enabled = false; 
-                };
-                DialogueMenu.instance.OnDialogEnded += () =>
-                {
-                    if (baseAI != null) baseAI.enabled = true;
-                };
-            }
         }
 
         protected virtual void Start()
         {
+            if (DialogueMenu.instance != null)
+            {
+                baseAI.enabled = DialogueMenu.instance.dialogueFinished;
+                DialogueMenu.instance.OnDialogStarted += () =>
+                {
+                    if (baseAI != null)
+                    {
+                        EnableDisableAI(false);
+
+                        //animatorController.Animator.speed = 0;
+                    }
+                };
+                DialogueMenu.instance.OnDialogEnded += () =>
+                {
+                    if (baseAI != null)
+                    {
+                        EnableDisableAI(true);
+
+                        //animatorController.Animator.speed = 1;
+                    }
+                };
+            }
+
+            if (BossArea.instance != null)
+                BossArea.instance.BossSpawned += () =>
+                {
+                    if (baseAI is not Boss)
+                    {
+                        EnableDisableAI(false);
+                    }
+                };
+
             enemyHealth.EnemyController = this;
 
             if (!NetworkManager.Singleton.IsServer) return;
@@ -73,6 +93,13 @@ namespace TW
             {
                 enemyAttackSpawner.OriginHealth = enemyHealth;
             }
+        }
+
+        private void EnableDisableAI(bool enable)
+        {
+            baseAI.enabled = enable;
+            if (baseAI.agent != null)
+                baseAI.agent.enabled = enable;
         }
 
         public void SetHealthValuesInSlider()

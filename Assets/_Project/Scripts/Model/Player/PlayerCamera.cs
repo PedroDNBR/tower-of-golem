@@ -15,8 +15,6 @@ namespace TW
         [SerializeField] private Camera playerCamera;
         public Camera PlayerCameraObj { get => playerCamera; set => playerCamera = value; }
 
-        [SerializeField] float edgeThresholdX = 0.2f;
-        [SerializeField] float edgeThresholdY = 0.2f;
         [SerializeField] float maxSpeed = 500f;
         [SerializeField] float acceleration = 500f;
 
@@ -125,7 +123,8 @@ namespace TW
                 }
                 else
                 {
-                    foreach (var item in castedItems)
+                    var test = new List<ChangeMaterialWhenObjectIsBehind>(castedItems.ToArray());
+                    foreach (var item in test)
                     {
                         item.ChangeToNormalMaterial();
                         castedItems.Remove(item);

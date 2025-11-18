@@ -4926,8 +4926,6 @@ MonoBehaviour:
   layer:
     serializedVersion: 2
     m_Bits: 9216
-  spawnParticle: {fileID: 7063661158082822491, guid: 175266831ae168f489b7151717a57058,
-    type: 3}
   particleName: SmallImpactParticles
 --- !u!135 &6920315747637594485
 SphereCollider:
@@ -9953,8 +9951,6 @@ MonoBehaviour:
   layer:
     serializedVersion: 2
     m_Bits: 9216
-  spawnParticle: {fileID: 7063661158082822491, guid: 91dfa385bae46894a85a1438a2708a4e,
-    type: 3}
   particleName: DragParticles
   spawnInterval: 0.002
 --- !u!64 &282120587875598302
@@ -14903,8 +14899,6 @@ MonoBehaviour:
   layer:
     serializedVersion: 2
     m_Bits: 9216
-  spawnParticle: {fileID: 7063661158082822491, guid: c62778d7729894646beb0b04d9c1481e,
-    type: 3}
   particleName: VerySmallImpactParticles
   spawnInterval: 0.002
 --- !u!135 &3688073522728847779
@@ -39314,8 +39308,6 @@ MonoBehaviour:
   layer:
     serializedVersion: 2
     m_Bits: 9216
-  spawnParticle: {fileID: 7063661158082822491, guid: 859577218d4a76044a0145a74d0fa9a3,
-    type: 3}
   particleName: ImpactParticles
 --- !u!64 &3668546175860910389
 MeshCollider:
@@ -44339,7 +44331,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  GlobalObjectIdHash: 1629654654
+  GlobalObjectIdHash: 1507148924
   InScenePlacedSourceGlobalObjectIdHash: 2326332479
   AlwaysReplicateAsRoot: 0
   SynchronizeTransform: 1
@@ -44399,8 +44391,8 @@ MonoBehaviour:
   walkRadius: 30
   rotationSpeed: 10
   minSightRangeRadius: 3
-  medSightRangeRadius: 6
-  maxSightRangeRadius: 10
+  medSightRangeRadius: 10
+  maxSightRangeRadius: 18
   detectionLayer:
     serializedVersion: 2
     m_Bits: 2048
@@ -54585,8 +54577,6 @@ MonoBehaviour:
   layer:
     serializedVersion: 2
     m_Bits: 9216
-  spawnParticle: {fileID: 4164506718985662797, guid: a638bddf8331a7b49b236b610ad032b6,
-    type: 3}
   particleName: DeImpactParticles
 --- !u!64 &6724800599847834640
 MeshCollider:

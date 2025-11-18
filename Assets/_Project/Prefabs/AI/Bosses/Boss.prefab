@@ -128,7 +128,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fde786cc6606a3c4fb581419af71f248, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  enemyName: Enemy test
+  aiName: AI test
   maxAttackDistance: 20
   minAttackDistance: 2
   stoppingDistance: 2.5
@@ -137,7 +137,7 @@ MonoBehaviour:
   rotationSpeed: 5
   minSightRangeRadius: 3
   medSightRangeRadius: 6
-  maxSightRangeRadius: 10
+  maxSightRangeRadius: 15
   detectionLayer:
     serializedVersion: 2
     m_Bits: 2048
@@ -151,11 +151,11 @@ MonoBehaviour:
   enemyController: {fileID: 0}
   finalDestination: {x: 0, y: 0, z: 0}
   agent: {fileID: 0}
-  isBusy: 0
   actionFlag: 0
   recoveryTimer: 0
   debugtest: 0
   currentStateName: 
+  weaponsTransform: []
 --- !u!114 &8723315128715453079
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -227,10 +227,12 @@ MonoBehaviour:
   health:
     m_InternalValue: 0
   type: 0
-  hittedAnimNameString: Hitted
+  staggeredAnimNameString: Staggered
+  damagedAnimNameString: Damaged
   maxDamageUntilStagger: 20
   minVelocityToDealDamage: 6
   totalVelocity: 0
+  canBeStaggerd: 1
 --- !u!114 &398862128632295751
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -287,6 +289,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5416c745d4712be4a9ef9c749868ab26, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  debugTarget: {fileID: 0}
 --- !u!1 &8983786410282868523
 GameObject:
   m_ObjectHideFlags: 0
@@ -353,10 +356,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 26d0459faeb10bc44b4d79d70f5968d5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  canDamageOrigin: 1
   damage: 15
   element: 4
   destroyWhenDamage: 0
+  ignoreOrigin: 0
   playerController: {fileID: 0}
+  spawnDamageTriggersWhenDestroyed: []
+  poolObject: {fileID: 0}
+  destroyThisTriggerDetector: 0
+  triggerColliders: []
 --- !u!1001 &5345068666645357953
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1062,10 +1071,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 26d0459faeb10bc44b4d79d70f5968d5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  canDamageOrigin: 1
   damage: 20
   element: 0
   destroyWhenDamage: 0
+  ignoreOrigin: 0
   playerController: {fileID: 0}
+  spawnDamageTriggersWhenDestroyed: []
+  poolObject: {fileID: 0}
+  destroyThisTriggerDetector: 0
+  triggerColliders: []
 --- !u!1 &1776487484129085460 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 5947608410182036885, guid: cf89f13d9e807364ab8095a7f55ad58c,
@@ -1443,8 +1458,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   attackAttackDataList:
   - attackName: ThrowMagic
-    attackPrefab: {fileID: 5294890440175974610, guid: 84541bdce1226814789c57a20e24e074,
-      type: 3}
+    attackId: 
     origin: {fileID: 2620641447648882782}
 --- !u!114 &774887406697185227
 MonoBehaviour:

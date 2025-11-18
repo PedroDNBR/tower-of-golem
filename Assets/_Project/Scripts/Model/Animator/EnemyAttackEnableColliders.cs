@@ -39,7 +39,6 @@ namespace TW
 
         public void DisableAll()
         {
-            Debug.Log("DISABLE EnemyAttackEnableColliders");
             foreach (var item in damageColliders)
                 DisableDamageColliders(item.Key);
         }

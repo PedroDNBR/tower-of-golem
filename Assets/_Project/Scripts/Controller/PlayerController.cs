@@ -78,6 +78,9 @@ namespace TW
         private void DisableInput()
         {
             if(playerInput != null) playerInput.Disable();
+            movement = Vector2.zero;
+            if (playerMovement != null && playerMovement.GetRigidbody() != null) 
+                playerMovement.GetRigidbody().velocity = Vector2.zero;
         }
 
         public void Awake()

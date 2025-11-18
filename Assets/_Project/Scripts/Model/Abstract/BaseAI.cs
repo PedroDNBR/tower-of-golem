@@ -351,5 +351,10 @@ namespace TW
 
             return bestTarget;
         }
+
+        public void SetAIDestination(Vector3 destination)
+        {
+            if(agent.enabled) agent.SetDestination(destination);
+        }
     }
 }

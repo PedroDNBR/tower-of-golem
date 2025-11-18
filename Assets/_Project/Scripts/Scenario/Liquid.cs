@@ -28,11 +28,12 @@ namespace TW
 
         Vector3[] verticies;
 
+#if UNITY_EDITOR
         private void OnValidate()
         {
             StartLiquidSimulation();
         }
-
+#endif
         private void Start()
         {
             Invoke(nameof(FindPlayerCamera), 0.5f);

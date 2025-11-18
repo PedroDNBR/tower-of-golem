@@ -119,7 +119,7 @@ MonoBehaviour:
   GlobalObjectIdHash: 4053335005
   InScenePlacedSourceGlobalObjectIdHash: 0
   AlwaysReplicateAsRoot: 0
-  SynchronizeTransform: 1
+  SynchronizeTransform: 0
   ActiveSceneSynchronization: 0
   SceneMigrationSynchronization: 1
   SpawnWithObservers: 1
@@ -143,6 +143,7 @@ MonoBehaviour:
   dialogueList: {fileID: 11400000, guid: 8ff725b76a9c41047a351a7290c8c3b1, type: 2}
   currentIndex:
     m_InternalValue: 0
+  dialogueFinished: 0
 --- !u!1001 &72561891442553360
 PrefabInstance:
   m_ObjectHideFlags: 0

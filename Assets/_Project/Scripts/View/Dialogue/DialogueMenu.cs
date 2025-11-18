@@ -11,7 +11,12 @@ namespace TW
     {
         public static DialogueMenu instance;
 
-        public DialogueMenu() => instance = this;
+         public void Awake()
+         {
+             instance = this;
+         }
+
+        //public DialogueMenu() => instance = this;
 
         public Action OnDialogStarted;
         public Action OnDialogEnded;
@@ -31,6 +36,8 @@ namespace TW
 
         private void OnDisable() => OnDialogEnded?.Invoke();
 
+        public bool dialogueFinished = false;
+
         private void Start()
         {
             NextButton.gameObject.SetActive(NetworkManager.Singleton.IsHost);
@@ -43,10 +50,16 @@ namespace TW
             EventSystem.current.SetSelectedGameObject(NextButton.gameObject);
         }
 
+        public override void OnDestroy()
+        {
+            Debug.Log("eu realmente queria saber o que caralhos está destruindo isso");
+        }
+
         protected void NextDialogue(int index)
         {
             if (index >= dialogueList.dialogues.Count)
             {
+                dialogueFinished = true;
                 gameObject.SetActive(false);
                 return;
             }
@@ -61,6 +74,7 @@ namespace TW
 
         public void SetDialogueList(DialogueList dialogueList)
         {
+            dialogueFinished = false;
             this.dialogueList = dialogueList;
             currentIndex.Value = 0;
             gameObject.SetActive(true);

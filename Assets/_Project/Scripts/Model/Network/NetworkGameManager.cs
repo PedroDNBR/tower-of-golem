@@ -36,9 +36,6 @@ namespace TW
         {
             if (!IsServer) return;
 
-            GameObject dialogueobj = Instantiate(dialogue);
-
-            dialogueobj.GetComponent<NetworkObject>().Spawn(true);
             int i = 0;
             foreach (var client in ConnectedClientsIds)
             {
@@ -60,6 +57,22 @@ namespace TW
 
                 if (ConnectedClients.Count > 1) networkObject.GetComponentInChildren<BaseHealth>().onDeath += () => Invoke(nameof(CheckAllPlayersDied), 1f);
             }
+        }
+
+        public DialogueMenu SpawnDialogueCanvas(DialogueList dialogueList)
+        {
+            Debug.Log("SpawnDialogueCanvas");
+            if (!IsServer) return null;
+            Debug.Log("SpawnDialogueCanvas IsServer is true");
+
+            GameObject dialogueobj = Instantiate(dialogue);
+            DialogueMenu dialogueComponent = dialogueobj.GetComponent<DialogueMenu>();
+
+            dialogueComponent.SetDialogueList(dialogueList);
+
+            dialogueobj.GetComponent<NetworkObject>().Spawn(true);
+
+            return dialogueComponent;
         }
 
         public void DespawnPlayer(NetworkObject player)

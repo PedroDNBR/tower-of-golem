@@ -24,8 +24,6 @@ namespace TW
 
         private Vector3 detectionPositionOffset = new Vector3(-0.00136566162f, 0.0338081717f, 0.0204851031f);
 
-        bool alreadyDamagedEnemy = false;
-
         public PlayerController playerController;
 
         private void Start()

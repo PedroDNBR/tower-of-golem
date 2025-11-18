@@ -7,7 +7,7 @@ namespace TW
         public void Enter(BaseAI baseAI)
         {
             baseAI.finalDestination = baseAI.FindRoamingSpot();
-            baseAI.agent.SetDestination(baseAI.finalDestination);
+            baseAI.SetAIDestination(baseAI.finalDestination);
         }
 
         public virtual void Execute(BaseAI baseAI)
@@ -27,7 +27,7 @@ namespace TW
             }
 
             if (baseAI.agent.destination != baseAI.finalDestination)
-                baseAI.agent.SetDestination(baseAI.finalDestination);
+                baseAI.SetAIDestination(baseAI.finalDestination);
 
             baseAI.HandleRotation();
         }

@@ -65,7 +65,7 @@ namespace TW
 
         private Callback<GetTicketForWebApiResponse_t> AuthTicketForWebApiResponseCallback;
         private string ticket;
-        private string identity = "unityauthenticationservice";
+        // private string identity = "unityauthenticationservice";
 
         private bool hasTriedToStartClient = false;
 
@@ -355,6 +355,7 @@ namespace TW
             }
             catch (Exception ex)
             {
+                Debug.Log(ex.Message);
             }
             refreshLobbyListButton.interactable = true;
         }

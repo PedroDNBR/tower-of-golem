@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -57,6 +56,8 @@ namespace TW
                 boss.gameObject.SetActive(true);
                 boss.enabled = true;
                 boss.BaseAI.enabled = true;
+                Debug.Log(boss.BaseAI);
+                Debug.Log(boss.BaseAI.enabled);
                 BossSpawned.Invoke();
             }
         }

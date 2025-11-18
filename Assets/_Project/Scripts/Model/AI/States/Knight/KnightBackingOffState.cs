@@ -26,7 +26,7 @@ namespace TW
                 if (NavMesh.SamplePosition(targetPos, out NavMeshHit hit, 5f, NavMesh.AllAreas))
                 {
                     knight.backoffPos = hit.position;
-                    knight.agent.SetDestination(knight.backoffPos);
+                    knight.SetAIDestination(knight.backoffPos);
                     found = true;
                     break;
                 }

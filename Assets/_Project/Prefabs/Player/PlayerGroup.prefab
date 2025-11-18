@@ -643,8 +643,6 @@ MonoBehaviour:
   cameraTransform: {fileID: 4384250235282263851}
   cameraRotation: {x: 17, y: 0, z: 0}
   playerCamera: {fileID: 5631482420806600649}
-  edgeThresholdX: 0.2
-  edgeThresholdY: 0.2
   maxSpeed: 120
   acceleration: 40
   OverrideCameraPosition: {x: 0, y: 0, z: 0}

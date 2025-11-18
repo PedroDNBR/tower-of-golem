@@ -17,7 +17,7 @@ namespace TW
             if (NavMesh.SamplePosition(targetPos, out NavMeshHit hit, 2f, NavMesh.AllAreas))
             {
                 baseAI.circlePos = hit.position;
-                baseAI.agent.SetDestination(hit.position);
+                baseAI.SetAIDestination(hit.position);
             }
         }
 
@@ -62,7 +62,7 @@ namespace TW
             if (NavMesh.SamplePosition(targetPos, out NavMeshHit hit, 2f, NavMesh.AllAreas))
             {
                 baseAI.circlePos = hit.position;
-                baseAI.agent.SetDestination(hit.position);
+                baseAI.SetAIDestination(hit.position);
             }
         }
     }

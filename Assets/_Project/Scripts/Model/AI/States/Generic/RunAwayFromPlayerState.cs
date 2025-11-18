@@ -15,22 +15,16 @@ namespace TW
                 Vector3 direction = (baseAI.transform.position - baseAI.currentPlayerInsight.transform.position).normalized;
                 float randomDistance = Random.Range(8f, 12f);
                 Vector3 playerOppositeDireciton = direction * randomDistance;
-                Debug.Log(direction);
-                Debug.Log(randomDistance);
-                Debug.Log(playerOppositeDireciton);
                 relativeOffset = playerOppositeDireciton + baseAI.GetLocationAroundPosition(0, 3f);
-                Debug.Log("run away from player");
             }
             else
             {
                 relativeOffset = baseAI.transform.position + baseAI.GetLocationAroundPosition(10f, 14f);
-                Debug.Log("run away");
             }
-            Debug.Log(relativeOffset);
             if (NavMesh.SamplePosition(relativeOffset, out NavMeshHit hit, 2f, NavMesh.AllAreas))
             {
                 baseAI.circlePos = hit.position;
-                baseAI.agent.SetDestination(hit.position);
+                baseAI.SetAIDestination(hit.position);
                 cachedSpeed = baseAI.walkSpeed;
                 baseAI.walkSpeed *= 2.5f;
                 relativeOffset = hit.position;
@@ -38,10 +32,7 @@ namespace TW
             else
             {
                 // Handle cases where no valid position is found (e.g., fallback behavior)
-                Debug.LogWarning("No valid position found!");
             }
-
-            Debug.Log(relativeOffset);
         }
 
         public void Execute(BaseAI baseAI)

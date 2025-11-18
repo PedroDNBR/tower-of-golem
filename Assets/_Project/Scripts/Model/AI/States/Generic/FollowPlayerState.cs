@@ -46,7 +46,7 @@ namespace TW
                     }
                 }
             }
-            baseAI.agent.SetDestination(baseAI.currentPlayerInsight.transform.position);
+            baseAI.SetAIDestination(baseAI.currentPlayerInsight.transform.position);
             baseAI.HandleRotation();
         }
 

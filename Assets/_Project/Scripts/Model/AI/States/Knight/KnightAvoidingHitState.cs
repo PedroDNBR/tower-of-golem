@@ -14,7 +14,7 @@ namespace TW
             BaseAI blocker = knight.GetBlockingEnemy();
 
             knight.circlePos = knight.GetOppositePosition(blocker);
-            knight.agent.SetDestination(knight.circlePos);
+            knight.SetAIDestination(knight.circlePos);
         }
 
         public void Execute(BaseAI baseAI)

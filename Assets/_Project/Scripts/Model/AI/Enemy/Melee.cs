@@ -11,8 +11,6 @@ namespace TW
 
         // Timers
         public float backoffCooldown = 0f;
-        float stuckTimer = 0f;
-        float stuckThreshold = 3.5f;
 
         public override void Init()
         {
