@@ -60,7 +60,10 @@ namespace TW
             //    //playerController.Init();
             //}
 
-            BossArea.instance.BossSpawned += () => EnableBossUIServerRpc(true);
+            if(!IsLocalPlayer)
+                playerController.SetNetworkValues();
+
+            BossArea.instance.onBossSpawned += () => EnableBossUIServerRpc(true);
         }
 
         [ServerRpc(RequireOwnership = false)]

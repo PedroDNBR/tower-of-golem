@@ -21,7 +21,7 @@ namespace TW
             if (baseAI.finalDestination == null || baseAI.finalDestination == Vector3.zero) baseAI.finalDestination = baseAI.FindRoamingSpot();
 
 
-            if (Vector3.Distance(baseAI.transform.position, baseAI.finalDestination) < 0.5f)
+            if (Vector3.Distance(baseAI.transform.position, baseAI.finalDestination) < baseAI.stoppingDistance + 1f)
             {
                 baseAI.finalDestination = baseAI.FindRoamingSpot();
             }

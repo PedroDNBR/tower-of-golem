@@ -15,7 +15,7 @@ namespace TW
 
         private Elements type;
 
-        public Elements Type { set => type = value; }
+        public Elements Type { set => type = value; get => type; }
 
         // private float totalVelocity = 0;
         public NetworkVariable<float> totalVelocity = new NetworkVariable<float>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
@@ -84,9 +84,12 @@ namespace TW
 
             float totalVelocity = this.totalVelocity.Value - enemy.totalVelocity;
 
-            NetworkObjectReference networkRef = new NetworkObjectReference(enemy.GetComponent<NetworkObject>());
-
-            ReportCollisionVelocityServerRpc(totalVelocity, networkRef);
+            NetworkObject enemyNetwork = enemy.GetComponent<NetworkObject>();
+            if (enemyNetwork != null && enemyNetwork.IsSpawned)
+            {
+                NetworkObjectReference networkRef = new NetworkObjectReference(enemyNetwork);
+                ReportCollisionVelocityServerRpc(totalVelocity, networkRef);
+            }
 
             Vector3 moveDir;
             moveDir = rigid.transform.position - enemy.transform.position;
@@ -104,7 +107,6 @@ namespace TW
                 if (enemy == null) return;
                 if (impactVelocity < enemy.minVelocityToDealDamage) return;
 
-                if (!NetworkManager.Singleton.IsServer) return;
                 enemy.TakeDamage(type, impactVelocity * damageMultiplier, playerController);
             }
             

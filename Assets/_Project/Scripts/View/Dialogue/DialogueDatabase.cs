@@ -11,7 +11,8 @@ namespace TW
             {"teste4", "Etiam eget faucibus felis, ac gravida felis. Etiam vel ornare purus, vitae condimentum tellus. Maecenas nisi ex, hendrerit vel tellus sed, pharetra fermentum leo."},
             {"teste5", "Donec volutpat nibh et justo elementum egestas. Etiam eget faucibus felis, ac gravida felis. Etiam vel ornare purus, vitae condimentum tellus. Maecenas nisi ex, hendrerit vel tellus sed, pharetra fermentum leo."},
             { "bossenabled", "Boss Enabled"},
-            { "gotoarena", "Go to the arena"}
+            { "gotoarena", "Go to the arena"},
+            { "stopkillingcitizens", "stop killing my citizens!" }
         };
     }
 }

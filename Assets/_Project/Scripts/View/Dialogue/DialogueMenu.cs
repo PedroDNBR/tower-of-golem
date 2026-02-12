@@ -11,7 +11,7 @@ namespace TW
     {
         public static DialogueMenu instance;
 
-        public DialogueMenu() => instance = this;
+        public void Awake() => instance = this;
 
         public Action OnDialogStarted;
         public Action OnDialogEnded;
@@ -62,7 +62,10 @@ namespace TW
         public void SetDialogueList(DialogueList dialogueList)
         {
             this.dialogueList = dialogueList;
-            currentIndex.Value = 0;
+
+            if(IsServer)
+                currentIndex.Value = 0;
+
             gameObject.SetActive(true);
         }
     }    

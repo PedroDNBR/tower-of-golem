@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -19,7 +18,8 @@ namespace TW
 
         public BossArea() { instance = this; }
 
-        public Action BossSpawned;
+        public Action onBossSpawned;
+        public Action onBossKilled;
 
         public Vector3 startScale;
 
@@ -57,7 +57,8 @@ namespace TW
                 boss.gameObject.SetActive(true);
                 boss.enabled = true;
                 boss.BaseAI.enabled = true;
-                BossSpawned.Invoke();
+                onBossSpawned.Invoke();
+                boss.GetComponent<EnemyHealth>().onDeath += () => onBossKilled?.Invoke();
             }
         }
 

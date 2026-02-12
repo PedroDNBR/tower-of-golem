@@ -29,7 +29,6 @@ namespace TW
         private IEnumerator QuitToMainMenuAndDestroyNetworkManagerCoroutine()
         {
             yield return new WaitForSeconds(0.25f); // tempo suficiente pro transport terminar a coroutine
-            Debug.Log("QuitToMainMenuAndDestroyNetworkManagerCoroutine");
             Destroy(NetworkManager.Singleton.gameObject);
             SceneManager.LoadScene("MainMenu");
         }

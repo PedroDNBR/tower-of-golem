@@ -24,6 +24,8 @@ namespace TW
         public PlayerInput playerInput;
 
         private Vector2 movement;
+        private Vector2 cachedMovement;
+        private Vector3 cachedRigidbodyVelocity;
 
         private Vector2 analogicAim;
         private Vector2 mouseAim;
@@ -36,7 +38,9 @@ namespace TW
             else
             {
                 DialogueMenu.instance.OnDialogStarted += DisableInput;
+                DialogueMenu.instance.OnDialogStarted += InterruptMovement;
                 DialogueMenu.instance.OnDialogEnded += SetupPlayerInputs;
+                DialogueMenu.instance.OnDialogEnded += ContinueMovement;
             }
 
             Cursor.lockState = CursorLockMode.Confined;
@@ -67,11 +71,37 @@ namespace TW
 
         private void OnDisable()
         {
+            InterruptMovement();
+
             DisableInput();
             if (DialogueMenu.instance != null)
             {
                 DialogueMenu.instance.OnDialogStarted -= DisableInput;
+                DialogueMenu.instance.OnDialogStarted -= InterruptMovement;
                 DialogueMenu.instance.OnDialogEnded -= SetupPlayerInputs;
+                DialogueMenu.instance.OnDialogEnded -= ContinueMovement;
+            }
+        }
+
+        private void InterruptMovement()
+        {
+            cachedMovement = movement;
+            movement = Vector2.zero;
+            if (playerMovement.GetRigidbody() != null)
+            {
+                cachedRigidbodyVelocity = playerMovement.GetRigidbody().velocity;
+                playerMovement.GetRigidbody().velocity = Vector3.zero;
+            }
+        }
+
+        private void ContinueMovement()
+        {
+            movement = cachedMovement;
+            cachedMovement = Vector2.zero;
+            if (playerMovement.GetRigidbody() != null)
+            {
+                playerMovement.GetRigidbody().velocity = cachedRigidbodyVelocity;
+                cachedRigidbodyVelocity = Vector3.zero;
             }
         }
 
@@ -102,6 +132,15 @@ namespace TW
 
             playerMovement.Init();
 
+            playerDealDamage.Type = playerHealth.Type;
+        }
+
+        public void SetNetworkValues()
+        {
+            playerHealth = GetComponent<PlayerHealth>();
+            playerHealth.playerController = this;
+            playerDealDamage = GetComponentInParent<PlayerDealDamageOnCollision>();
+            playerDealDamage.playerController = this;
             playerDealDamage.Type = playerHealth.Type;
         }
 

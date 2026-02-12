@@ -31,8 +31,7 @@ namespace TW
         private void Start()
         {
             if(IsServer)
-                BossArea.instance.BossSpawned += () => CloseDoorsOnBossFightStartServerRpc(.5f);
-
+                BossArea.instance.onBossSpawned += () => CloseDoorsOnBossFightStartServerRpc(.5f);
         }
 
         public async Task OpenDoorsLerp(float lerpTime)
@@ -66,10 +65,10 @@ namespace TW
                 bossArenaRightDoor.transform.rotation = Quaternion.Lerp(rightStart, Quaternion.Euler(rightRotation), t);
 
                 currentLerpTime += Time.deltaTime;
-                await Task.Yield(); // Espera o próximo frame
+                await Task.Yield(); // Espera o prï¿½ximo frame
             }
 
-            // Garante a rotação final exata
+            // Garante a rotaï¿½ï¿½o final exata
             bossArenaLeftDoor.transform.rotation = Quaternion.Euler(leftRotation);
             bossArenaRightDoor.transform.rotation = Quaternion.Euler(rightRotation);
         }

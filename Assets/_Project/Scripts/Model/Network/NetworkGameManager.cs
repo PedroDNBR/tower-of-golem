@@ -24,6 +24,8 @@ namespace TW
 
         public Dictionary<ulong, NetworkObject> mobs = new Dictionary<ulong, NetworkObject>();
 
+        public DialogueMenu DialogMenu;
+
         private void Start()
         {
             UnityEngine.SceneManagement.SceneManager.activeSceneChanged += (UnityEngine.SceneManagement.Scene scene1, UnityEngine.SceneManagement.Scene scene2) =>
@@ -39,6 +41,9 @@ namespace TW
             GameObject dialogueobj = Instantiate(dialogue);
 
             dialogueobj.GetComponent<NetworkObject>().Spawn(true);
+
+            DialogMenu = dialogueobj.GetComponent<DialogueMenu>();
+
             int i = 0;
             foreach (var client in ConnectedClientsIds)
             {

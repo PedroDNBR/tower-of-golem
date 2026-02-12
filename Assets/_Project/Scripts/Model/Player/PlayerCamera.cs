@@ -120,14 +120,17 @@ namespace TW
                     if (!castedItems.Contains(changeMat))
                     {
                         changeMat.ChangeToTransparentMaterial();
+                        hit.transform.gameObject.layer = LayerMask.NameToLayer("Default");
                         castedItems.Add(changeMat);
                     }
                 }
                 else
                 {
-                    foreach (var item in castedItems)
+                    var cachedCastedItems = castedItems;
+                    foreach (var item in cachedCastedItems)
                     {
                         item.ChangeToNormalMaterial();
+                        item.gameObject.layer = LayerMask.NameToLayer("Ground");
                         castedItems.Remove(item);
                     }
                 }

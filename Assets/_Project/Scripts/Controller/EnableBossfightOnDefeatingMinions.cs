@@ -1,14 +1,24 @@
+using System;
 using Unity.Netcode;
 using UnityEngine;
 
 namespace TW
 {
-    public class EnableBossfightOnDefeatingMinions : NetworkBehaviour
+    public class EnableBossfightOnDefeatingMinions : MonoBehaviour
     {
         [SerializeField]
-        int minMinionDeath = 10;
+        int minGuardDeath = 10;
 
-        int currentDeadMinions = 0;
+        int currentDeadGuards = 0;
+
+        [SerializeField]
+        int minCitizensDeath = 10;
+
+        int currentDeadCitizens = 0;
+
+        public Action onCitizenDefeated;
+
+        public Action onGuardsDefeated;
 
         private void Start()
         {
@@ -17,47 +27,39 @@ namespace TW
 
         private void SetListeners()
         {
-            if (IsServer)
+            NetworkGameManager networkGameManager = (NetworkGameManager)NetworkManager.Singleton;
+            if (networkGameManager.IsServer)
             {
-                NetworkGameManager networkGameManager = (NetworkGameManager)NetworkManager.Singleton;
                 foreach (var item in networkGameManager.mobs)
                 {
-                    networkGameManager.mobs[item.Key].GetComponent<EnemyController>().EnemyHealth.onDeath += MinionDied;
+                    if (networkGameManager.mobs[item.Key].GetComponent<Citizen>() == null)
+                        networkGameManager.mobs[item.Key].GetComponent<EnemyController>().EnemyHealth.onDeath += GuardDied;
+                    else
+                        networkGameManager.mobs[item.Key].GetComponent<EnemyController>().EnemyHealth.onDeath += CitizenDied;
                 }
             }
 
             BossArea.instance.gameObject.SetActive(false);
         }
 
-        private void MinionDied()
+        private void GuardDied()
         {
-            currentDeadMinions++;
+            currentDeadGuards++;
 
-            if(currentDeadMinions == minMinionDeath)
+            if (currentDeadGuards == minGuardDeath)
             {
-                EnableBossfightServerRpc();
+                onGuardsDefeated?.Invoke();
             }
         }
 
-        [ServerRpc(RequireOwnership = false)]
-        private void EnableBossfightServerRpc()
+        private void CitizenDied()
         {
-            EnableBossfight();
-            EnableBossfightClientRpc();
-        }
+            currentDeadCitizens++;
 
-        [ClientRpc(RequireOwnership = false)]
-        private void EnableBossfightClientRpc()
-        {
-            EnableBossfight();
-        }
-
-        private async void EnableBossfight()
-        {
-            BossArea.instance.gameObject.SetActive(true);
-            //LevelManager.instance.bossArenaLeftDoor.SetActive(false);
-            //LevelManager.instance.bossArenaRightDoor.SetActive(false);
-            await LevelManager.instance.OpenDoorsLerp(1f);
+            if (currentDeadCitizens == minCitizensDeath)
+            {
+                onCitizenDefeated?.Invoke();
+            }
         }
 
     }

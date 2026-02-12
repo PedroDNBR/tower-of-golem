@@ -64,7 +64,6 @@ namespace TW
             {
                 enemyController.AnimatorController.PlayTargetAnimation(damagedAnimNameString);
             }
-
             onDamage?.Invoke(damage, origin);
         }
 
