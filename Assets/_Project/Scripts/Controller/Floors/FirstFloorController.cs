@@ -6,7 +6,7 @@ namespace TW
 {
     public class FirstFloorController : NetworkBehaviour
     {
-        DialogueList[] dialogues = new DialogueList[3];
+        [SerializeField] SpawnNetworkPlayers playerSpawner;
 
         [SerializeField] DialogueList greetingsDialogue;
         [SerializeField] DialogueList killedGuardsDialogue;
@@ -16,20 +16,23 @@ namespace TW
 
         private void Awake()
         {
-            dialogues[0] = greetingsDialogue;
-            dialogues[1] = killedGuardsDialogue;
-            dialogues[2] = killedCiviliansDialogue;
-
             if(NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
             {
                 enableBossfightOnDefeatingMinions.onCitizenDefeated += CitizenDefeated;
                 enableBossfightOnDefeatingMinions.onGuardsDefeated += GuardsDefeated;
             }
+            if (playerSpawner != null)
+                playerSpawner.OnSpawnedPlayers += Init;
         }
 
-        private void Start()
+        private void Init()
         {
+            if (!NetworkManager.Singleton.IsServer) return;
+
             BossArea.instance.onBossKilled += ChangeSceneToVictoryServerRpc;
+            // NetworkUtil.instance.EnableDisableDialogueMenuServerRpc(false);
+            NetworkUtil.instance.EnableDisableDialogueMenuServerRpc(true);
+            NetworkUtil.instance.SetDialogueServerRpc(greetingsDialogue.name);
         }
 
         private void GuardsDefeated()
@@ -39,7 +42,7 @@ namespace TW
                 enableBossfightOnDefeatingMinions.onCitizenDefeated -= CitizenDefeated;
                 enableBossfightOnDefeatingMinions.onGuardsDefeated -= GuardsDefeated;
             }
-            SetDialogueServerRpc(1);
+            NetworkUtil.instance.SetDialogueServerRpc(killedGuardsDialogue.name);
             EnableBossfightServerRpc();
         }
 
@@ -50,7 +53,7 @@ namespace TW
                 enableBossfightOnDefeatingMinions.onCitizenDefeated -= CitizenDefeated;
                 enableBossfightOnDefeatingMinions.onGuardsDefeated -= GuardsDefeated;
             }
-            SetDialogueServerRpc(2);
+            NetworkUtil.instance.SetDialogueServerRpc(killedCiviliansDialogue.name);
             EnableBossfightServerRpc();
         }
 
@@ -73,24 +76,6 @@ namespace TW
             //LevelManager.instance.bossArenaLeftDoor.SetActive(false);
             //LevelManager.instance.bossArenaRightDoor.SetActive(false);
             await LevelManager.instance.OpenDoorsLerp(1f);
-        }
-
-        [ServerRpc(RequireOwnership = false)]
-        private void SetDialogueServerRpc(int dialogueIndex)
-        {
-            SetDialogue(dialogueIndex);
-            SetDialogueClientRpc(dialogueIndex);
-        }
-
-        [ClientRpc(RequireOwnership = false)]
-        private void SetDialogueClientRpc(int dialogueIndex)
-        {
-            SetDialogue(dialogueIndex);
-        }
-
-        private void SetDialogue(int dialogueIndex)
-        {
-            DialogueMenu.instance.SetDialogueList(dialogues[dialogueIndex]);
         }
 
         [ServerRpc(RequireOwnership = false)]

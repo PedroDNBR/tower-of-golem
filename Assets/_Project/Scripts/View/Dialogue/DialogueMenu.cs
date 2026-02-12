@@ -1,5 +1,6 @@
 using System;
 using TMPro;
+using Unity.Collections.LowLevel.Unsafe;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -10,8 +11,6 @@ namespace TW
     public class DialogueMenu : NetworkBehaviour
     {
         public static DialogueMenu instance;
-
-        public void Awake() => instance = this;
 
         public Action OnDialogStarted;
         public Action OnDialogEnded;
@@ -27,9 +26,23 @@ namespace TW
     
         public NetworkVariable<int> currentIndex = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+        public NetworkVariable<bool> isEnabled = new NetworkVariable<bool>(true);
+
         private void OnEnable() => OnDialogStarted?.Invoke();
 
         private void OnDisable() => OnDialogEnded?.Invoke();
+
+        public void Awake()
+        {
+            instance = this;
+           
+            isEnabled.OnValueChanged += (bool previousValue, bool newValue) =>
+            {
+                gameObject.SetActive(newValue);
+            };
+            gameObject.SetActive(isEnabled.Value);
+
+        }
 
         private void Start()
         {

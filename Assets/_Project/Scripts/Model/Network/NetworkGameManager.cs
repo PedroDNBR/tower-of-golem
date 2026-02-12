@@ -2,7 +2,6 @@ using UnityEngine;
 using Unity.Netcode;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using UnityEngine.SceneManagement;
 
 namespace TW
@@ -142,13 +141,11 @@ namespace TW
         {
             if(!IsServer) return;
 
-            Debug.Log("someone died");
+            Debug.Log("CheckAllPlayersDied");
 
             var aliveKeys = players
-                .Where(p => p.Value != null && !p.Value.IsLocalPlayer && p.Value.GetComponentInChildren<PlayerHealth>() != null && p.Value.GetComponentInChildren<PlayerHealth>().health.Value >= 0)
+                .Where(p => p.Value != null && !p.Value.IsLocalPlayer && (p.Value.GetComponentInChildren<PlayerHealth>() == null || (p.Value.GetComponentInChildren<PlayerHealth>() != null && p.Value.GetComponentInChildren<PlayerHealth>().health.Value >= 0)))
                 .ToList();
-
-            Debug.Log($"{aliveKeys.Count} aliveKeys.Count");
 
             if (aliveKeys.Count <= 0)
             {

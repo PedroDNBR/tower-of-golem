@@ -126,7 +126,7 @@ namespace TW
                 }
                 else
                 {
-                    var cachedCastedItems = castedItems;
+                    var cachedCastedItems = new List<ChangeMaterialWhenObjectIsBehind>(castedItems);
                     foreach (var item in cachedCastedItems)
                     {
                         item.ChangeToNormalMaterial();

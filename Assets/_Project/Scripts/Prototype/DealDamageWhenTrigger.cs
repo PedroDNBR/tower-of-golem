@@ -1,8 +1,7 @@
-using System;
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
-using UnityEngine.UI;
+
 namespace TW
 {
     public class DealDamageWhenTrigger : MonoBehaviour
@@ -20,6 +19,7 @@ namespace TW
 
         [SerializeField]
         protected bool ignoreOrigin = false;
+
 
         [HideInInspector]
         public PlayerController playerController;
@@ -48,12 +48,13 @@ namespace TW
 
         protected virtual bool HandleDamage(Collider other)
         {
-            if (NetworkManager.Singleton != null && !NetworkManager.Singleton.IsServer) return false;
+            if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer) return false;
 
             if (!ignoreOrigin)
                 if (characterBaseHealth == null && playerController == null) return false;
 
             ShouldReceiveDamage shouldReceiveDamage = other.GetComponent<ShouldReceiveDamage>();
+
             //if (shouldReceiveDamage == null) shouldReceiveDamage = other.GetComponentInChildren<ShouldReceiveDamage>();
             //if (shouldReceiveDamage == null) shouldReceiveDamage = other.GetComponentInParent<ShouldReceiveDamage>();
 

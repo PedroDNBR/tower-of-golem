@@ -37,12 +37,13 @@ namespace TW
                 SetupPlayerInputs();
             else
             {
+                if (!DialogueMenu.instance.gameObject.activeSelf)
+                    SetupPlayerInputs();
                 DialogueMenu.instance.OnDialogStarted += DisableInput;
                 DialogueMenu.instance.OnDialogStarted += InterruptMovement;
                 DialogueMenu.instance.OnDialogEnded += SetupPlayerInputs;
                 DialogueMenu.instance.OnDialogEnded += ContinueMovement;
             }
-
             Cursor.lockState = CursorLockMode.Confined;
         }
 
@@ -127,6 +128,18 @@ namespace TW
 
         public void Start()
         {
+            if (DialogueMenu.instance == null)
+                    SetupPlayerInputs();
+            else
+            {
+                if (!DialogueMenu.instance.gameObject.activeSelf)
+                    SetupPlayerInputs();
+                DialogueMenu.instance.OnDialogStarted += DisableInput;
+                DialogueMenu.instance.OnDialogStarted += InterruptMovement;
+                DialogueMenu.instance.OnDialogEnded += SetupPlayerInputs;
+                DialogueMenu.instance.OnDialogEnded += ContinueMovement;
+            }
+
             playerMovement.StaminaChanged += playerUI.StaminaTimeToSliderValue;
             playerHealth.onHealthChanged += playerUI.HealthValueToSliderValue;
 

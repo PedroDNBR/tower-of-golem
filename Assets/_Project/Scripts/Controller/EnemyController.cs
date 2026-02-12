@@ -38,20 +38,41 @@ namespace TW
 
             if (DialogueMenu.instance != null)
             {
-                baseAI.enabled = false;
-                DialogueMenu.instance.OnDialogStarted += () => 
-                { 
-                    if(baseAI != null) baseAI.enabled = false; 
-                };
-                DialogueMenu.instance.OnDialogEnded += () =>
-                {
-                    if (baseAI != null) baseAI.enabled = true;
-                };
+                DialogueMenu.instance.OnDialogStarted += DisableAI;
+                DialogueMenu.instance.OnDialogEnded += EnableAI;
             }
+        }
+
+        private void OnDisable()
+        {
+            if (DialogueMenu.instance != null)
+            {
+                DialogueMenu.instance.OnDialogStarted -= DisableAI;
+                DialogueMenu.instance.OnDialogEnded -= EnableAI;
+            }
+        }
+
+        private void DisableAI()
+        {
+            if (baseAI != null) baseAI.enabled = false;
+        }
+
+        private void EnableAI()
+        {
+            if (baseAI != null) baseAI.enabled = true;
         }
 
         protected virtual void Start()
         {
+            if (DialogueMenu.instance != null)
+            {
+                if (DialogueMenu.instance.gameObject.activeSelf)
+                    DisableAI();
+                else
+                    EnableAI();
+            }
+
+
             enemyHealth.EnemyController = this;
 
             if (!NetworkManager.Singleton.IsServer) return;
