@@ -636,17 +636,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f41afbb2a978d4b43a71ec8b0ce4cd67, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  cameraHeight: 4.45
+  cameraHeight: 3.8
   cameraDistance: -9.45
   cameraPivot: {fileID: 4336428784712129715}
   cameraHolder: {fileID: 1042553525057326993}
   cameraTransform: {fileID: 4384250235282263851}
   cameraRotation: {x: 17, y: 0, z: 0}
   playerCamera: {fileID: 5631482420806600649}
-  edgeThresholdX: 0.2
-  edgeThresholdY: 0.2
-  maxSpeed: 120
-  acceleration: 40
   OverrideCameraPosition: {x: 0, y: 0, z: 0}
   cameraXPositionClamp: {x: -5, y: 5}
   cameraZPositionClamp: {x: -15, y: 5}

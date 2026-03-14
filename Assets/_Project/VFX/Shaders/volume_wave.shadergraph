@@ -349,20 +349,6 @@
         {
             "m_OutputSlot": {
                 "m_Node": {
-                    "m_Id": "3c7292a515da4f21bd7dec146dc61737"
-                },
-                "m_SlotId": 2
-            },
-            "m_InputSlot": {
-                "m_Node": {
-                    "m_Id": "045a2605f8d745caa5ce21b0e474f848"
-                },
-                "m_SlotId": 1
-            }
-        },
-        {
-            "m_OutputSlot": {
-                "m_Node": {
                     "m_Id": "3f5b7c63330d4fd2af30376c6ee659d0"
                 },
                 "m_SlotId": 1
@@ -517,20 +503,6 @@
         {
             "m_OutputSlot": {
                 "m_Node": {
-                    "m_Id": "666e7475de0c4b429e9185452fadc2d1"
-                },
-                "m_SlotId": 2
-            },
-            "m_InputSlot": {
-                "m_Node": {
-                    "m_Id": "045a2605f8d745caa5ce21b0e474f848"
-                },
-                "m_SlotId": 3
-            }
-        },
-        {
-            "m_OutputSlot": {
-                "m_Node": {
                     "m_Id": "6a1a4c66b7f347d999fef8c1a3848bcc"
                 },
                 "m_SlotId": 4
@@ -621,6 +593,20 @@
             },
             "m_InputSlot": {
                 "m_Node": {
+                    "m_Id": "045a2605f8d745caa5ce21b0e474f848"
+                },
+                "m_SlotId": 1
+            }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "a9ad9de4ca5e4137bb45e488de51ffa4"
+                },
+                "m_SlotId": 1
+            },
+            "m_InputSlot": {
+                "m_Node": {
                     "m_Id": "3c7292a515da4f21bd7dec146dc61737"
                 },
                 "m_SlotId": 0
@@ -638,6 +624,20 @@
                     "m_Id": "4afa0b67418244c0a20bb8e74f16e4a4"
                 },
                 "m_SlotId": 0
+            }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "a9ad9de4ca5e4137bb45e488de51ffa4"
+                },
+                "m_SlotId": 3
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "045a2605f8d745caa5ce21b0e474f848"
+                },
+                "m_SlotId": 3
             }
         },
         {
@@ -1400,8 +1400,8 @@
     "m_ObjectId": "1d2d4bf3ef534b4aaebbcc5e6a194efe",
     "m_Title": "Vertex Displacement",
     "m_Position": {
-        "x": -2676.0,
-        "y": -403.0
+        "x": -2475.0,
+        "y": -482.0000305175781
     }
 }
 
@@ -1829,8 +1829,8 @@
         "m_Position": {
             "serializedVersion": "2",
             "x": -1593.0,
-            "y": -344.0000305175781,
-            "width": 126.0,
+            "y": -423.0000305175781,
+            "width": 125.9998779296875,
             "height": 118.00003051757813
         }
     },
@@ -2087,8 +2087,8 @@
     "m_ObjectId": "43f41dd3c5c54a0abfee9b6444315b06",
     "m_Title": "Normals",
     "m_Position": {
-        "x": -2578.000244140625,
-        "y": 659.9999389648438
+        "x": -2575.0,
+        "y": 660.0
     }
 }
 
@@ -2924,9 +2924,9 @@
         "m_Position": {
             "serializedVersion": "2",
             "x": -1593.0,
-            "y": -58.00001907348633,
-            "width": 126.0,
-            "height": 118.00001525878906
+            "y": -13.999967575073243,
+            "width": 125.9998779296875,
+            "height": 117.99994659423828
         }
     },
     "m_Slots": [
@@ -5078,8 +5078,8 @@
     "m_ObjectId": "f51f6912d04b4bc587d8598da40241bb",
     "m_Title": "Color Lerp",
     "m_Position": {
-        "x": -2444.000244140625,
-        "y": 146.0002899169922
+        "x": -2444.0,
+        "y": 146.0
     }
 }
 

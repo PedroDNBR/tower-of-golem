@@ -10,9 +10,6 @@ namespace TW
 
         public LevelManager() { instance = this; }
 
-        public GameObject bossArenaOusideWalls;
-        public GameObject bossArenaInsideWalls;
-
         public GameObject bossArenaLeftDoor;
         public GameObject bossArenaRightDoor;
 
@@ -53,6 +50,8 @@ namespace TW
 
         private async Task LerpDoors(Vector3 leftRotation, Vector3 rightRotation, float lerpTime)
         {
+            Debug.Log("Lerping doors");
+
             float currentLerpTime = 0f;
 
             Quaternion leftStart = bossArenaLeftDoor.transform.rotation;
@@ -61,6 +60,7 @@ namespace TW
             while (currentLerpTime < lerpTime)
             {
                 float t = currentLerpTime / lerpTime;
+                Debug.Log($"Lerping doors: {t * 100}%");
                 bossArenaLeftDoor.transform.rotation = Quaternion.Lerp(leftStart, Quaternion.Euler(leftRotation), t);
                 bossArenaRightDoor.transform.rotation = Quaternion.Lerp(rightStart, Quaternion.Euler(rightRotation), t);
 

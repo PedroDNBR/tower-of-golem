@@ -9,9 +9,18 @@ EditorBuildSettings:
     path: Assets/_Project/Scenes/MainMenu.unity
     guid: 547d7444598b7a246a8ce5c9db1d4818
   - enabled: 1
-    path: Assets/Scenes/SampleScene.unity
-    guid: 99c9720ab356a0642a771bea13969a05
+    path: Assets/_Project/Scenes/TestScenarioSize.unity
+    guid: f07326b0c4c430c45b0407654962c5a6
+  - enabled: 1
+    path: Assets/_Project/Scenes/TestBossArena.unity
+    guid: f933771df6904794e986e047330e483c
   - enabled: 1
     path: Assets/Scenes/YouWin.unity
     guid: b3ae2b53dc883d140ac72267dc717cae
+  - enabled: 0
+    path: Assets/Scenes/SampleScene.unity
+    guid: 99c9720ab356a0642a771bea13969a05
+  - enabled: 0
+    path: Assets/_Project/Scenes/Levels/StoneFloor.unity
+    guid: d1d29ee42b37e0c4ea23f730a97da79d
   m_configObjects: {}

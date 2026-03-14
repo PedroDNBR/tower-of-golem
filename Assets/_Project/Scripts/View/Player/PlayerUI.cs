@@ -54,6 +54,29 @@ namespace TW
         public void SetBossUIInPlayerVisible(bool isVisible)
         {
             if (!GetComponent<NetworkObject>().IsLocalPlayer) return;
+            if(BossFightController.Instance != null)
+            {
+                if (playerController == null || BossFightController.Instance == null || BossFightController.Instance.boss == null) return;
+                BossFightController.Instance.boss.EnemyUI.EnemyHealthSlider = playerController.PlayerUI.BossHealthSlider;
+                BossFightController.Instance.boss.EnemyUI.EnemyHUD = playerController.PlayerUI.BossHUD;
+                BossFightController.Instance.boss.EnemyUI.EnemyNameText = playerController.PlayerUI.BossNameText;
+                BossFightController.Instance.boss.EnemyUI.SetEnemyStats(ref BossFightController.Instance.boss);
+                if (isVisible)
+                {
+                    BossFightController.Instance.boss.SetHealthListener();
+                    BossFightController.Instance.boss.SetHealthValuesInSlider();
+                    BossFightController.Instance.boss.EnemyHealth.InvokeHealthUpdateCallback();
+                    EnableEnemyUI();
+                }
+                else
+                {
+                    BossFightController.Instance.boss.UnsetHealthListener();
+                    BossFightController.Instance.boss.EnemyUI.SetEnemyStatsVisible(false);
+                }
+
+                return;
+            }
+
             if (playerController == null || BossArea.instance == null || BossArea.instance.boss == null) return;
             BossArea.instance.boss.EnemyUI.EnemyHealthSlider = playerController.PlayerUI.BossHealthSlider;
             BossArea.instance.boss.EnemyUI.EnemyHUD = playerController.PlayerUI.BossHUD;
@@ -71,16 +94,21 @@ namespace TW
                 BossArea.instance.boss.UnsetHealthListener();
                 BossArea.instance.boss.EnemyUI.SetEnemyStatsVisible(false);
             }
-
-            if (LevelManager.instance != null)
-            {
-                if (LevelManager.instance.bossArenaInsideWalls != null) LevelManager.instance.bossArenaInsideWalls.SetActive(isVisible);
-                if (LevelManager.instance.bossArenaOusideWalls != null) LevelManager.instance.bossArenaOusideWalls.SetActive(!isVisible);
-            }
         }
 
         private void EnableEnemyUI()
         {
+            if (BossFightController.Instance != null)
+            {
+                if (BossFightController.Instance.boss.EnemyHealth.health.Value <= 0)
+                    Invoke(nameof(EnableEnemyUI), .1f);
+                else
+                    BossFightController.Instance.boss.EnemyUI.SetEnemyStatsVisible(true);
+
+                return;
+            }
+            
+
             if (BossArea.instance == null) return;
             if (BossArea.instance.boss.EnemyHealth.health.Value <= 0)
                 Invoke(nameof(EnableEnemyUI), .1f);

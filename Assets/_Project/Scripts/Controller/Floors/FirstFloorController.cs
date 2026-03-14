@@ -1,4 +1,3 @@
-using System;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -29,7 +28,6 @@ namespace TW
         {
             if (!NetworkManager.Singleton.IsServer) return;
 
-            BossArea.instance.onBossKilled += ChangeSceneToVictoryServerRpc;
             // NetworkUtil.instance.EnableDisableDialogueMenuServerRpc(false);
             NetworkUtil.instance.EnableDisableDialogueMenuServerRpc(true);
             NetworkUtil.instance.SetDialogueServerRpc(greetingsDialogue.name);
@@ -75,13 +73,10 @@ namespace TW
             BossArea.instance.gameObject.SetActive(true);
             //LevelManager.instance.bossArenaLeftDoor.SetActive(false);
             //LevelManager.instance.bossArenaRightDoor.SetActive(false);
+            Debug.Log("OpenDoors");
             await LevelManager.instance.OpenDoorsLerp(1f);
         }
 
-        [ServerRpc(RequireOwnership = false)]
-        private void ChangeSceneToVictoryServerRpc()
-        {
-            NetworkManager.Singleton.SceneManager.LoadScene("YouWin", UnityEngine.SceneManagement.LoadSceneMode.Single);
-        }
+        
     }
 }

@@ -90,7 +90,6 @@ namespace TW
                 playerInput.Settings.Menu.performed += playerInput => TogglePauseMenu();
                 playerInput.Actions.AnalogicAim.performed += playerInput => analogicAim = playerInput.ReadValue<Vector2>();
                 playerInput.Actions.MouseAim.performed += playerInput => mouseAim = playerInput.ReadValue<Vector2>();
-                playerInput.Actions.ResetCamera.performed += playerInput => spectatorCamera.ResetCamera();
             }
             playerInput.Enable();
         }
@@ -176,7 +175,7 @@ namespace TW
 
             lastMouseAim = mouseAim;
 
-            spectatorCamera.MoveCamera(mouseAim);
+            // spectatorCamera.MoveCamera(mouseAim);
         }
 
         public void Die()

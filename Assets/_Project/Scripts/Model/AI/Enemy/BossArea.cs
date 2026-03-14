@@ -14,6 +14,9 @@ namespace TW
         [SerializeField]
         private Transform spawnPoint;
 
+        [SerializeField]
+        private string bossFightSceneName;
+
         public static BossArea instance;
 
         public BossArea() { instance = this; }
@@ -42,23 +45,24 @@ namespace TW
 
             AddPlayerToArea(player);
 
-            if (boss != null && boss.gameObject.activeSelf)
-            {
-                player.PlayerUI.SetBossUIInPlayerVisible(true);
-            }
+            //if (boss != null && boss.gameObject.activeSelf)
+            //{
+            //    player.PlayerUI.SetBossUIInPlayerVisible(true);
+            //}
         }
 
         protected override void AllPlayersInArena()
         {
             if (((NetworkGameManager)NetworkManager.Singleton).IsServer && boss == null)
             {
-                GameObject spawnedBoss = ((NetworkGameManager)NetworkManager.Singleton).SpawnMob(bossPrefab, spawnPoint);
-                boss = spawnedBoss.GetComponent<EnemyController>();
-                boss.gameObject.SetActive(true);
-                boss.enabled = true;
-                boss.BaseAI.enabled = true;
-                onBossSpawned.Invoke();
-                boss.GetComponent<EnemyHealth>().onDeath += () => onBossKilled?.Invoke();
+                //GameObject spawnedBoss = ((NetworkGameManager)NetworkManager.Singleton).SpawnMob(bossPrefab, spawnPoint);
+                //boss = spawnedBoss.GetComponent<EnemyController>();
+                //boss.gameObject.SetActive(true);
+                //boss.enabled = true;
+                //boss.BaseAI.enabled = true;
+                //onBossSpawned.Invoke();
+                //boss.GetComponent<EnemyHealth>().onDeath += () => onBossKilled?.Invoke();
+                ((NetworkGameManager)NetworkManager.Singleton).SceneManager.LoadScene(bossFightSceneName, UnityEngine.SceneManagement.LoadSceneMode.Single);
             }
         }
 
@@ -71,16 +75,16 @@ namespace TW
 
             RemovePlayerFromArea(player);
 
-            player.PlayerUI.SetBossUIInPlayerVisible(false);
+            //player.PlayerUI.SetBossUIInPlayerVisible(false);
         }
 
         private void OnDestroy()
         {
-            for (int i = 0; i < playersInArea.Count; i++)
-            {
-                if(playersInArea[i].PlayerUI != null) playersInArea[i].PlayerUI.SetBossUIInPlayerVisible( false);
-            }
-            if(boss != null) boss.UnsetHealthListener();
+            //for (int i = 0; i < playersInArea.Count; i++)
+            //{
+            //    if(playersInArea[i].PlayerUI != null) playersInArea[i].PlayerUI.SetBossUIInPlayerVisible( false);
+            //}
+            //if(boss != null) boss.UnsetHealthListener();
         }
     }
 }

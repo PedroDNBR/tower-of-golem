@@ -550,7 +550,7 @@ namespace TW
             if (currentLobbyId == null) return;
             if (NetworkManager.Singleton.ConnectedClientsList.Count != SteamMatchmaking.GetNumLobbyMembers(currentLobbyId)) return;
 
-            NetworkManager.Singleton.SceneManager.LoadScene("SampleScene", LoadSceneMode.Single);
+            NetworkManager.Singleton.SceneManager.LoadScene("TestScenarioSize", LoadSceneMode.Single);
         }
 
         private void CheckIfIsHost()

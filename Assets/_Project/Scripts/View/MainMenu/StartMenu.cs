@@ -40,7 +40,7 @@ namespace TW
 
             NetworkManager.Singleton.StartHost();
 
-            NetworkManager.Singleton.SceneManager.LoadScene("SampleScene", LoadSceneMode.Single);
+            NetworkManager.Singleton.SceneManager.LoadScene("TestScenarioSize", LoadSceneMode.Single);
         }
 
         private void OpenMultiplayerMenu()

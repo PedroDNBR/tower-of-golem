@@ -25,9 +25,15 @@ namespace TW
             {
                 baseAI.finalDestination = baseAI.FindRoamingSpot();
             }
-
-            if (baseAI.agent.destination != baseAI.finalDestination)
-                baseAI.agent.SetDestination(baseAI.finalDestination);
+            try
+            {
+                if (baseAI.agent.destination != baseAI.finalDestination)
+                    baseAI.agent.SetDestination(baseAI.finalDestination);
+            }
+            catch (System.Exception)
+            {
+                Debug.Log(baseAI);
+            }
 
             baseAI.HandleRotation();
         }

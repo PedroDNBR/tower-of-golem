@@ -7,11 +7,22 @@ namespace TW
 {
     public class FakeLobbyBehaviourLocalTest : MonoBehaviour
     {
+#if UNITY_EDITOR
         [SerializeField]
         NetworkGameManager networkGameManager;
 
         [SerializeField]
         int minplayerCount = 1;
+
+        private void Start()
+        {
+            Invoke(nameof(StartGameInEditor), 1f);
+        }
+
+        private void StartGameInEditor()
+        {
+            networkGameManager.StartHost();
+        }
 
         private void OnEnable()
         {
@@ -26,8 +37,9 @@ namespace TW
 
         public void StartGame()
         {
-            networkGameManager.SceneManager.LoadScene("SampleScene", LoadSceneMode.Single);
+            networkGameManager.SceneManager.LoadScene(SceneManager.GetActiveScene().name, LoadSceneMode.Single);
         }
+#endif
     }
 #if UNITY_EDITOR
     [CustomEditor(typeof(FakeLobbyBehaviourLocalTest))]

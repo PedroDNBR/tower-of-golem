@@ -19,6 +19,8 @@ namespace TW
 
         public PlayerUI PlayerUI { get => playerUI; }
         public PlayerHealth PlayerHealth { get => playerHealth; }
+        public PlayerMovement PlayerMovement { get => playerMovement; }
+        public PlayerCamera PlayerCamera { get => playerCamera; }
 
         [Header("References")]
         public PlayerInput playerInput;
@@ -60,7 +62,6 @@ namespace TW
                 playerInput.Settings.Menu.performed += playerInput => TogglePauseMenu();
                 playerInput.Actions.AnalogicAim.performed += playerInput => analogicAim = playerInput.ReadValue<Vector2>();
                 playerInput.Actions.MouseAim.performed += playerInput => mouseAim = playerInput.ReadValue<Vector2>();
-                playerInput.Actions.ResetCamera.performed += playerInput => playerCamera.ResetCamera();
             }
             playerInput.Enable();
         }
@@ -194,7 +195,7 @@ namespace TW
 
             lastMouseAim = mouseAim;
 
-            playerCamera.MoveCamera(mouseAim);
+            //playerCamera.MoveCamera(mouseAim);
         }
 
         public void Die()

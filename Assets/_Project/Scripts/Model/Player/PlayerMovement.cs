@@ -30,6 +30,8 @@ namespace TW
         // current / max
         public event Action<float, float> StaminaChanged;
 
+        public bool isRoundScenario = true;
+
         public void Init()
         {
             rigid = GetComponentInChildren<Rigidbody>();
@@ -46,8 +48,33 @@ namespace TW
         {
             if (horizontal == 0 && vertical == 0) return;
             if (!isGrounded) return;
+
+            if (isRoundScenario)
+                AroundMovement(horizontal, vertical, delta);
+            else
+                NormalMovement(horizontal, vertical, delta);
+        }
+
+        private void NormalMovement(float horizontal, float vertical, float delta)
+        {
             Vector3 velocity = new Vector3(vertical, 0, -horizontal);
             rigid.AddTorque(velocity * speed.Value * delta * 10);
+        }
+
+        private void AroundMovement(float horizontal, float vertical, float delta)
+        {
+            Vector3 centerPosition = new Vector3(0, 0, 0);
+            Vector3 radial = rigid.position - centerPosition;
+            radial.y = 0f;
+
+            Vector3 radialDir = radial.normalized;
+            Vector3 tangentDir = Vector3.Cross(Vector3.up, radialDir);
+
+            Vector3 moveDir = (tangentDir * -horizontal + radialDir * -vertical);
+            moveDir.Normalize();
+
+            Vector3 torqueAxis = Vector3.Cross(Vector3.up, moveDir);
+            rigid.AddTorque(torqueAxis * delta * 1000);
         }
 
         public void Jump()
@@ -68,9 +95,37 @@ namespace TW
         public void Dash(float horizontal, float vertical)
         {
             if (dashTimerCount < dashCost.Value) return;
+
+            if (isRoundScenario)
+                AroundDash(horizontal, vertical);
+            else
+                NormalDash(horizontal, vertical);
+
+            
+            ConsumeStamina();
+        }
+
+        private void AroundDash(float horizontal, float vertical)
+        {
+            Vector3 centerPosition = new Vector3(0, 0, 0);
+            Vector3 radial = rigid.position - centerPosition;
+            radial.y = 0f;
+
+            Vector3 radialDir = radial.normalized;
+            Vector3 tangentDir = Vector3.Cross(Vector3.up, radialDir);
+
+            Vector3 moveDir = (tangentDir * vertical + radialDir * -horizontal);
+            moveDir.Normalize();
+
+            Vector3 torqueAxis = Vector3.Cross(Vector3.up, moveDir);
+            //Vector3 dashVelocity = new Vector3(horizontal, 0, vertical);
+            rigid.AddForce(torqueAxis * dash.Value, ForceMode.Impulse);
+        }
+
+        private void NormalDash(float horizontal, float vertical)
+        {
             Vector3 dashVelocity = new Vector3(horizontal, 0, vertical);
             rigid.AddForce(dashVelocity * dash.Value, ForceMode.Impulse);
-            ConsumeStamina();
         }
 
         private void CalculateIsGrounded()
