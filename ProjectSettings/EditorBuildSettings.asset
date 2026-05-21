@@ -23,4 +23,7 @@ EditorBuildSettings:
   - enabled: 0
     path: Assets/_Project/Scenes/Levels/StoneFloor.unity
     guid: d1d29ee42b37e0c4ea23f730a97da79d
+  - enabled: 1
+    path: Assets/_Project/Scenes/Levels/Stone/StoneBossArena.unity
+    guid: a56d565ebba536c45916b677e4d8786a
   m_configObjects: {}

@@ -624,6 +624,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 11264
   movementInput: {x: 0, y: 0, z: 0}
+  isRoundScenario: 1
 --- !u!114 &5600468618133938786
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -644,8 +645,7 @@ MonoBehaviour:
   cameraRotation: {x: 17, y: 0, z: 0}
   playerCamera: {fileID: 5631482420806600649}
   OverrideCameraPosition: {x: 0, y: 0, z: 0}
-  cameraXPositionClamp: {x: -5, y: 5}
-  cameraZPositionClamp: {x: -15, y: 5}
+  isRoundScenario: 1
 --- !u!114 &132112748883767858
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -696,7 +696,7 @@ MonoBehaviour:
   spellcaster: {fileID: 4550927254213891054}
   layer:
     serializedVersion: 2
-    m_Bits: 7168
+    m_Bits: 15360
   spells:
   - {fileID: 11400000, guid: 9f97aec628027a24fb5574ef406a685d, type: 2}
   specialSpells:
