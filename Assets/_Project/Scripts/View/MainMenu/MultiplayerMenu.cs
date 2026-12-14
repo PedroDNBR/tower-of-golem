@@ -1,14 +1,16 @@
-using UnityEngine;
-using TMPro;
-using UnityEngine.UI;
-using System;
-using System.Collections.Generic;
-using Steamworks;
-using Unity.Netcode;
-using UnityEngine.SceneManagement;
-using UnityEngine.EventSystems;
+using JetBrains.Annotations;
 using Netcode.Transports;
+using Steamworks;
+using System;
 using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using Unity.Netcode;
+using Unity.Services.Lobbies.Models;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 namespace TW
 {
@@ -17,7 +19,8 @@ namespace TW
         private const int MinPasswordLength = 3;
         private const int MaxPasswordLength = 64;
         private const string LobbyIdentifier = "feijaocomarroz";
-        private const string GameSceneName = "TestScenarioSize";
+        [SerializeField]
+        private List<string> GameSceneName = new() { "TestScenarioSize" };
 
         [SerializeField] protected RectTransform lobbyMenuTransform;
         [SerializeField] protected RectTransform hostModalTransform;
@@ -50,6 +53,9 @@ namespace TW
         [SerializeField] private TMP_InputField lobbyModalPasswordInput;
         private UiErrorMessage lobbyModalPasswordInputError;
 
+        [Header("UI Inputs")]
+        [SerializeField] private TMP_Dropdown gamemodeDropdown;
+
         [Header("UI Text")]
         [SerializeField] private TMP_Text lobbyNameText;
 
@@ -67,13 +73,15 @@ namespace TW
 
         public List<CSteamID> lobbiesId = new List<CSteamID>();
 
-
         private bool hasTriedToStartClient = false;
+
+        private int gameSceneIndex = 0;
 
         protected override void OnEnable()
         {
             SetButtonListeners();
             SetInputListeners();
+            SetDropdownListeners();
             SetEventSystemNavigationToLobbyList();
 
             base.OnEnable();
@@ -107,6 +115,11 @@ namespace TW
             {
                 ClearPasswordErrorWhenValid(value, ref lobbyModalPasswordInputError);
             });
+        }
+
+        private void SetDropdownListeners()
+        {
+            gamemodeDropdown.onValueChanged.AddListener(GamemodeDropdownChanged);
         }
 
         /// <summary>Clears the error as soon as what the user typed would pass <see cref="ValidatePassword"/>.</summary>
@@ -193,6 +206,7 @@ namespace TW
             SteamMatchmaking.SetLobbyData(steamID, "name", lobbyName);
             if(!String.IsNullOrEmpty(lobbyPassword)) SteamMatchmaking.SetLobbyData(steamID, "password", lobbyPassword);
             SteamMatchmaking.SetLobbyData(steamID, "identifier", LobbyIdentifier);
+            SteamMatchmaking.SetLobbyData(currentLobbyId, "gamemode", "0");
 
             createLobbyButton.interactable = true;
             hostModalBackButton.interactable = true;
@@ -239,7 +253,20 @@ namespace TW
             LoadPlayerListUI();
             LoadLobbyNameUI();
             StartClient();
+            UpdateGameMode();
             CheckIfIsHost();
+        }
+
+        private void UpdateGameMode()
+        {
+            string gameModeIndex = SteamMatchmaking.GetLobbyData(currentLobbyId, "gamemode");
+            Debug.Log($"Trying to change Gamemode to {gameModeIndex}");
+            if (int.TryParse(gameModeIndex, out int result))
+            {
+                Debug.Log($"Gamemode Changed to {result}");
+                gamemodeDropdown.SetValueWithoutNotify(result);
+
+            }
         }
 
         private void SetNewLobbyUI()
@@ -278,6 +305,10 @@ namespace TW
 
         private void OnGetLobbyData(LobbyDataUpdate_t result)
         {
+            Debug.Log("Lobby atualizado");
+            if (currentLobbyId == new CSteamID(result.m_ulSteamIDLobby))
+                LoadLobbyUI();
+
             DisplayLobbies(lobbyList, result);
             if (currentLobbyId != null && !IsLobbyHost() && currentLobbyId == new CSteamID(result.m_ulSteamIDLobby))
                 StartClient();
@@ -483,6 +514,20 @@ namespace TW
 
         #endregion
 
+        void GamemodeDropdownChanged(int index)
+        {
+            if(IsLobbyHost())
+            {
+                gameSceneIndex = index;
+                SteamMatchmaking.SetLobbyData(currentLobbyId, "gamemode", index.ToString());
+                Debug.Log($"Gamemode Changed to {index}");
+            }
+            else
+            {
+                gamemodeDropdown.SetValueWithoutNotify(index);
+            }
+        }
+
         private void BackToStartMenu()
         {
             startMenuTransform.gameObject.SetActive(true);
@@ -538,7 +583,7 @@ namespace TW
             if (currentLobbyId == null) return;
             if (NetworkManager.Singleton.ConnectedClientsList.Count != SteamMatchmaking.GetNumLobbyMembers(currentLobbyId)) return;
 
-            NetworkManager.Singleton.SceneManager.LoadScene(GameSceneName, LoadSceneMode.Single);
+            NetworkManager.Singleton.SceneManager.LoadScene(GameSceneName[gameSceneIndex], LoadSceneMode.Single);
         }
 
         private void CheckIfIsHost()
@@ -567,6 +612,7 @@ namespace TW
         protected override void OnDisable()
         {
             UnsetButtonListeners();
+            UnsetDropdownListeners();
             DisposeSteamworksCallbacks();
             base.OnDisable();
         }
@@ -581,6 +627,11 @@ namespace TW
             startButton.onClick.RemoveAllListeners();
             refreshLobbyListButton.onClick.RemoveAllListeners();
             backJoinModalButton.onClick.RemoveAllListeners();
+        }
+
+        private void UnsetDropdownListeners()
+        {
+            gamemodeDropdown.onValueChanged.RemoveListener(GamemodeDropdownChanged);
         }
 
         private void DisposeSteamworksCallbacks()

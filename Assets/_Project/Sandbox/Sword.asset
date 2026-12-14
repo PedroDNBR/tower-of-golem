@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 766fd27af4d67904e88f7d12772f849d, type: 3}
+  m_Name: Sword
+  m_EditorClassIdentifier: 
+  kind: 2
+  radius: 0.34671804
+  speed: 70
+  invMass: 2
+  restitution: 0
+  damage: 10
+  lifetimeSeconds: 4
+  sticky: 1
+  bladeLength: 2.2
+  embedDepth: 0.3
+  bodyEmbedDepth: 0.5
+  bladeGrip: 0.85
+  bladeDragSamples: 6
+  prefab: {fileID: 1988693056009061098, guid: f0faac7c62a1a60428979e82c29262b2, type: 3}
