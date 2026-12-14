@@ -1,17 +1,16 @@
-using Unity.Netcode;
-
 namespace TW
 {
     public class BossHealth : EnemyHealth
     {
+        private const float HealthPerExtraPlayer = .8f;
+
         protected override void Start()
         {
             InitOnHealthChangedAction();
-            if (IsServer)
-            {
-                maxHealth.Value *= (1 + ((NetworkManager.Singleton.ConnectedClientsList.Count - 1) * .8f));
-                health.Value = maxHealth.Value;
-            }
-        }        
+            if (!IsServer) return;
+
+            maxHealth.Value *= ScaleWithPlayerCount(HealthPerExtraPlayer);
+            health.Value = maxHealth.Value;
+        }
     }
 }

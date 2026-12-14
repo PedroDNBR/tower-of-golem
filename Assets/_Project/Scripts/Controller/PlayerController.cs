@@ -1,5 +1,3 @@
-using System;
-using Unity.Netcode;
 using Unity.Netcode.Components;
 using UnityEngine;
 
@@ -7,6 +5,12 @@ namespace TW
 {
     public class PlayerController : MonoBehaviour
     {
+        [SerializeField]
+        GameObject playerBody;
+
+        [Header("References")]
+        public PlayerInput playerInput;
+
         private PlayerMovement playerMovement;
         private PlayerCamera playerCamera;
         private PlayerSpell playerSpell;
@@ -14,16 +18,10 @@ namespace TW
         private PlayerUI playerUI;
         private PlayerDealDamageOnCollision playerDealDamage;
 
-        [SerializeField]
-        GameObject playerBody;
-
         public PlayerUI PlayerUI { get => playerUI; }
         public PlayerHealth PlayerHealth { get => playerHealth; }
         public PlayerMovement PlayerMovement { get => playerMovement; }
         public PlayerCamera PlayerCamera { get => playerCamera; }
-
-        [Header("References")]
-        public PlayerInput playerInput;
 
         private Vector2 movement;
         private Vector2 cachedMovement;
@@ -33,20 +31,76 @@ namespace TW
         private Vector2 mouseAim;
         private Vector2 lastMouseAim;
 
+        private bool usingAnalogic = false;
+        private bool subscribedToDialogue = false;
+
+        public void Awake()
+        {
+            playerMovement = GetComponent<PlayerMovement>();
+            playerCamera = GetComponent<PlayerCamera>();
+            playerSpell = GetComponent<PlayerSpell>();
+            playerUI = GetComponentInParent<PlayerUI>();
+
+            playerSpell.playerController = this;
+            playerUI.playerController = this;
+            playerSpell.PlayerCamera = playerCamera.PlayerCameraObj;
+
+            SetNetworkValues();
+        }
+
         public void OnEnable()
         {
-            if (DialogueMenu.instance == null)
-                SetupPlayerInputs();
-            else
-            {
-                if (!DialogueMenu.instance.gameObject.activeSelf)
-                    SetupPlayerInputs();
-                DialogueMenu.instance.OnDialogStarted += DisableInput;
-                DialogueMenu.instance.OnDialogStarted += InterruptMovement;
-                DialogueMenu.instance.OnDialogEnded += SetupPlayerInputs;
-                DialogueMenu.instance.OnDialogEnded += ContinueMovement;
-            }
+            BindDialogue();
             Cursor.lockState = CursorLockMode.Confined;
+        }
+
+        public void Start()
+        {
+            BindDialogue();
+
+            playerMovement.StaminaChanged += playerUI.StaminaTimeToSliderValue;
+            playerHealth.onHealthChanged += playerUI.HealthValueToSliderValue;
+
+            playerMovement.Init();
+        }
+
+        private void OnDisable()
+        {
+            InterruptMovement();
+            DisableInput();
+            UnbindDialogue();
+        }
+
+        /// <summary>Enabling and starting both need this, but the handlers must only be attached once.</summary>
+        private void BindDialogue()
+        {
+            if (DialogueMenu.instance == null)
+            {
+                SetupPlayerInputs();
+                return;
+            }
+
+            if (!DialogueMenu.instance.gameObject.activeSelf)
+                SetupPlayerInputs();
+
+            if (subscribedToDialogue) return;
+            subscribedToDialogue = true;
+
+            DialogueMenu.instance.OnDialogStarted += DisableInput;
+            DialogueMenu.instance.OnDialogStarted += InterruptMovement;
+            DialogueMenu.instance.OnDialogEnded += SetupPlayerInputs;
+            DialogueMenu.instance.OnDialogEnded += ContinueMovement;
+        }
+
+        private void UnbindDialogue()
+        {
+            if (!subscribedToDialogue || DialogueMenu.instance == null) return;
+            subscribedToDialogue = false;
+
+            DialogueMenu.instance.OnDialogStarted -= DisableInput;
+            DialogueMenu.instance.OnDialogStarted -= InterruptMovement;
+            DialogueMenu.instance.OnDialogEnded -= SetupPlayerInputs;
+            DialogueMenu.instance.OnDialogEnded -= ContinueMovement;
         }
 
         private void SetupPlayerInputs()
@@ -54,106 +108,51 @@ namespace TW
             if (playerInput == null)
             {
                 playerInput = new PlayerInput();
-                playerInput.Motion.Movement.performed += playerInput => movement = playerInput.ReadValue<Vector2>();
-                playerInput.Motion.Jump.performed += playerInput => playerMovement.Jump();
-                playerInput.Motion.Dash.performed += playerInput => playerMovement.Dash(movement.x, movement.y);
-                playerInput.Actions.PrimarySpell.performed += playerInput => playerSpell.ShootInput();
-                playerInput.Actions.SpecialSpell.performed += playerInput => playerSpell.ShootSpecialInput();
-                playerInput.Settings.Menu.performed += playerInput => TogglePauseMenu();
-                playerInput.Actions.AnalogicAim.performed += playerInput => analogicAim = playerInput.ReadValue<Vector2>();
-                playerInput.Actions.MouseAim.performed += playerInput => mouseAim = playerInput.ReadValue<Vector2>();
+                playerInput.Motion.Movement.performed += ctx => movement = ctx.ReadValue<Vector2>();
+                playerInput.Motion.Jump.performed += _ => playerMovement.Jump();
+                playerInput.Motion.Dash.performed += _ => playerMovement.Dash(movement.x, movement.y);
+                playerInput.Actions.PrimarySpell.performed += _ => playerSpell.ShootInput();
+                playerInput.Actions.SpecialSpell.performed += _ => playerSpell.ShootSpecialInput();
+                playerInput.Settings.Menu.performed += _ => playerUI.TogglePauseMenu();
+                playerInput.Actions.AnalogicAim.performed += ctx => analogicAim = ctx.ReadValue<Vector2>();
+                playerInput.Actions.MouseAim.performed += ctx => mouseAim = ctx.ReadValue<Vector2>();
             }
             playerInput.Enable();
         }
 
-        private void TogglePauseMenu()
-        {
-            playerUI.TogglePauseMenu();
-        }
-
-        private void OnDisable()
-        {
-            InterruptMovement();
-
-            DisableInput();
-            if (DialogueMenu.instance != null)
-            {
-                DialogueMenu.instance.OnDialogStarted -= DisableInput;
-                DialogueMenu.instance.OnDialogStarted -= InterruptMovement;
-                DialogueMenu.instance.OnDialogEnded -= SetupPlayerInputs;
-                DialogueMenu.instance.OnDialogEnded -= ContinueMovement;
-            }
-        }
+        private void DisableInput() => playerInput?.Disable();
 
         private void InterruptMovement()
         {
             cachedMovement = movement;
             movement = Vector2.zero;
-            if (playerMovement.GetRigidbody() != null)
-            {
-                cachedRigidbodyVelocity = playerMovement.GetRigidbody().velocity;
-                playerMovement.GetRigidbody().velocity = Vector3.zero;
-            }
+
+            Rigidbody rigid = playerMovement.GetRigidbody();
+            if (rigid == null) return;
+
+            cachedRigidbodyVelocity = rigid.velocity;
+            rigid.velocity = Vector3.zero;
         }
 
         private void ContinueMovement()
         {
             movement = cachedMovement;
             cachedMovement = Vector2.zero;
-            if (playerMovement.GetRigidbody() != null)
-            {
-                playerMovement.GetRigidbody().velocity = cachedRigidbodyVelocity;
-                cachedRigidbodyVelocity = Vector3.zero;
-            }
+
+            Rigidbody rigid = playerMovement.GetRigidbody();
+            if (rigid == null) return;
+
+            rigid.velocity = cachedRigidbodyVelocity;
+            cachedRigidbodyVelocity = Vector3.zero;
         }
 
-        private void DisableInput()
-        {
-            if(playerInput != null) playerInput.Disable();
-        }
-
-        public void Awake()
-        {
-            playerMovement = GetComponent<PlayerMovement>();
-            playerCamera = GetComponent<PlayerCamera>();
-            playerSpell = GetComponent<PlayerSpell>();
-            playerSpell.playerController = this;
-            playerHealth = GetComponent<PlayerHealth>();
-            playerHealth.playerController = this;
-            playerUI = GetComponentInParent<PlayerUI>();
-            playerUI.playerController = this;
-            playerDealDamage = GetComponentInParent<PlayerDealDamageOnCollision>();
-            playerDealDamage.playerController = this;
-            playerSpell.PlayerCamera = playerCamera.PlayerCameraObj;
-        }
-
-        public void Start()
-        {
-            if (DialogueMenu.instance == null)
-                    SetupPlayerInputs();
-            else
-            {
-                if (!DialogueMenu.instance.gameObject.activeSelf)
-                    SetupPlayerInputs();
-                DialogueMenu.instance.OnDialogStarted += DisableInput;
-                DialogueMenu.instance.OnDialogStarted += InterruptMovement;
-                DialogueMenu.instance.OnDialogEnded += SetupPlayerInputs;
-                DialogueMenu.instance.OnDialogEnded += ContinueMovement;
-            }
-
-            playerMovement.StaminaChanged += playerUI.StaminaTimeToSliderValue;
-            playerHealth.onHealthChanged += playerUI.HealthValueToSliderValue;
-
-            playerMovement.Init();
-
-            playerDealDamage.Type = playerHealth.Type;
-        }
-
+        /// <summary>Re-resolves the components that the network spawn path replaces.</summary>
         public void SetNetworkValues()
         {
             playerHealth = GetComponent<PlayerHealth>();
-            playerHealth.playerController = this;
             playerDealDamage = GetComponentInParent<PlayerDealDamageOnCollision>();
+
+            playerHealth.playerController = this;
             playerDealDamage.playerController = this;
             playerDealDamage.Type = playerHealth.Type;
         }
@@ -161,41 +160,32 @@ namespace TW
         private void Update()
         {
             if (playerInput == null) return;
-            float delta = Time.deltaTime;
-            playerMovement.Movement(movement.x, movement.y, delta);
+            playerMovement.Movement(movement.x, movement.y, Time.deltaTime);
         }
 
-        private void FixedUpdate()
-        {
-            playerCamera.SetMaterialToTransparentWhenInFrontOfPlayer();
-        }
-
-        bool usingAnalogic = false;
-        bool usingMouse = true;
+        private void FixedUpdate() => playerCamera.SetMaterialToTransparentWhenInFrontOfPlayer();
 
         private void LateUpdate()
         {
             if (playerInput == null) return;
-            float analogAmout = Mathf.Clamp01(Mathf.Abs(analogicAim.x) + Mathf.Abs(analogicAim.y));
-            if(analogAmout > 0 && !usingAnalogic)
-            {
-                usingAnalogic = true;
-                usingMouse = false;
-            } else if (mouseAim != lastMouseAim)
-            {
-                usingAnalogic = false;
-                usingMouse = true;
-            }
+
+            UpdateAimDevice();
 
             if (usingAnalogic)
                 playerSpell.AimUsingAnalogic(analogicAim);
-
-            if (usingMouse)
+            else
                 playerSpell.AimToPosition();
 
             lastMouseAim = mouseAim;
+        }
 
-            //playerCamera.MoveCamera(mouseAim);
+        /// <summary>Last device to move wins, so the crosshair does not fight between stick and mouse.</summary>
+        private void UpdateAimDevice()
+        {
+            bool analogMoved = Mathf.Abs(analogicAim.x) + Mathf.Abs(analogicAim.y) > 0;
+
+            if (analogMoved) usingAnalogic = true;
+            else if (mouseAim != lastMouseAim) usingAnalogic = false;
         }
 
         public void Die()
@@ -211,8 +201,8 @@ namespace TW
             if (playerSpell != null) playerSpell.enabled = false;
             if (playerHealth != null) playerHealth.enabled = false;
             if (playerUI != null) playerUI.enabled = false;
-            if (playerBody != null) playerBody.SetActive(false);
             if (playerCamera != null) playerCamera.enabled = false;
+            if (playerBody != null) playerBody.SetActive(false);
 
             NetworkRigidbody netRb = GetComponent<NetworkRigidbody>();
             if (netRb != null) netRb.enabled = false;
@@ -223,6 +213,7 @@ namespace TW
                 rb.velocity = Vector3.zero;
                 rb.isKinematic = true;
             }
+
             enabled = false;
         }
     }

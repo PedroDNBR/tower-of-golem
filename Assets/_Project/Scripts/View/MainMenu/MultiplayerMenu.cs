@@ -14,6 +14,11 @@ namespace TW
 {
     public class MultiplayerMenu : BaseMenu
     {
+        private const int MinPasswordLength = 3;
+        private const int MaxPasswordLength = 64;
+        private const string LobbyIdentifier = "feijaocomarroz";
+        private const string GameSceneName = "TestScenarioSize";
+
         [SerializeField] protected RectTransform lobbyMenuTransform;
         [SerializeField] protected RectTransform hostModalTransform;
         [SerializeField] protected RectTransform hostMenuTransform;
@@ -63,10 +68,6 @@ namespace TW
         public List<CSteamID> lobbiesId = new List<CSteamID>();
 
 
-        private Callback<GetTicketForWebApiResponse_t> AuthTicketForWebApiResponseCallback;
-        private string ticket;
-        private string identity = "unityauthenticationservice";
-
         private bool hasTriedToStartClient = false;
 
         protected override void OnEnable()
@@ -92,7 +93,7 @@ namespace TW
         {
             lobbyPasswordInput.onValueChanged.AddListener((string value) =>
             {
-                ValidatePassword(value, ref lobbyPasswordInputError);
+                ClearPasswordErrorWhenValid(value, ref lobbyPasswordInputError);
             });
 
             lobbyNameInput.onValueChanged.AddListener((string value) =>
@@ -104,21 +105,18 @@ namespace TW
 
             lobbyModalPasswordInput.onValueChanged.AddListener((string value) =>
             {
-                ValidatePassword(value, ref lobbyModalPasswordInputError);
+                ClearPasswordErrorWhenValid(value, ref lobbyModalPasswordInputError);
             });
         }
 
-        void ValidatePassword(string value, ref UiErrorMessage errorMessage)
+        /// <summary>Clears the error as soon as what the user typed would pass <see cref="ValidatePassword"/>.</summary>
+        void ClearPasswordErrorWhenValid(string value, ref UiErrorMessage errorMessage)
         {
             if (errorMessage == null) return;
 
-            if (!String.IsNullOrEmpty(value))
-            {
-                if (value.Length < 8 || value.Length > 64)
-                {
-                    return;
-                }
-            }
+            bool tooShortOrLong = value.Length < MinPasswordLength || value.Length > MaxPasswordLength;
+            if (!String.IsNullOrEmpty(value) && tooShortOrLong) return;
+
             Destroy(errorMessage.gameObject);
             errorMessage = null;
         }
@@ -174,7 +172,7 @@ namespace TW
                     return;
                 }
 
-                if (!ValidatePasswordCreateLobby(ref lobbyPasswordInput, ref lobbyPasswordInputError)) return;
+                if (!ValidatePassword(ref lobbyPasswordInput, ref lobbyPasswordInputError, allowEmpty: true)) return;
 
                 SteamMatchmaking.CreateLobby(ELobbyType.k_ELobbyTypePublic, 4);
             }
@@ -182,10 +180,8 @@ namespace TW
 
         private void OnLobbyCreated(LobbyCreated_t callback)
         {
-            Debug.Log(callback.m_eResult);
             if (callback.m_eResult != EResult.k_EResultOK) return;
 
-            Debug.Log($"createLobbyButton {createLobbyButton}");
             createLobbyButton.interactable = false;
             hostModalBackButton.interactable = false;
             string lobbyName = lobbyNameInput.text;
@@ -196,7 +192,7 @@ namespace TW
             SteamMatchmaking.SetLobbyData(steamID, Constants.HostAddressKey, SteamUser.GetSteamID().ToString());
             SteamMatchmaking.SetLobbyData(steamID, "name", lobbyName);
             if(!String.IsNullOrEmpty(lobbyPassword)) SteamMatchmaking.SetLobbyData(steamID, "password", lobbyPassword);
-            SteamMatchmaking.SetLobbyData(steamID, "identifier", "feijaocomarroz");
+            SteamMatchmaking.SetLobbyData(steamID, "identifier", LobbyIdentifier);
 
             createLobbyButton.interactable = true;
             hostModalBackButton.interactable = true;
@@ -204,33 +200,26 @@ namespace TW
             QueryLobbies();
         }
 
-        private bool ValidatePassword(ref TMP_InputField passwordInput, ref UiErrorMessage passwordInputError)
+        /// <summary>Creating a lobby allows no password at all; joining a protected one does not.</summary>
+        private bool ValidatePassword(
+            ref TMP_InputField passwordInput, ref UiErrorMessage passwordInputError, bool allowEmpty)
         {
-            if (!String.IsNullOrEmpty(passwordInput.text))
+            if (String.IsNullOrEmpty(passwordInput.text))
             {
-                if (passwordInput.text.Length < 3 || passwordInput.text.Length > 64)
-                {
-                    SetErrorInLobbyCreation(passwordInput.transform, ref passwordInputError, "Password must have between 3 and 64 characters");
-                    return false;
-                }
-                return true;
-            }
-            SetErrorInLobbyCreation(passwordInput.transform, ref passwordInputError, "Password can't be empty");
-            return false;
-        }
+                if (allowEmpty) return true;
 
-        private bool ValidatePasswordCreateLobby(ref TMP_InputField passwordInput, ref UiErrorMessage passwordInputError)
-        {
-            if (!String.IsNullOrEmpty(passwordInput.text))
-            {
-                if (passwordInput.text.Length < 3 || passwordInput.text.Length > 64)
-                {
-                    SetErrorInLobbyCreation(passwordInput.transform, ref passwordInputError, "Password must have between 3 and 64 characters");
-                    return false;
-                }
-                return true;
+                SetErrorInLobbyCreation(passwordInput.transform, ref passwordInputError, "Password can't be empty");
+                return false;
             }
-            return true;
+
+            if (passwordInput.text.Length >= MinPasswordLength && passwordInput.text.Length <= MaxPasswordLength)
+                return true;
+
+            SetErrorInLobbyCreation(
+                passwordInput.transform,
+                ref passwordInputError,
+                $"Password must have between {MinPasswordLength} and {MaxPasswordLength} characters");
+            return false;
         }
 
         private void SetErrorInLobbyCreation(Transform parentTransform, ref UiErrorMessage errorMessage, string errorText)
@@ -342,7 +331,7 @@ namespace TW
         {
             if (!SteamManager.Initialized) return;
 
-            SteamMatchmaking.AddRequestLobbyListStringFilter("identifier", "feijaocomarroz", ELobbyComparison.k_ELobbyComparisonEqual);
+            SteamMatchmaking.AddRequestLobbyListStringFilter("identifier", LobbyIdentifier, ELobbyComparison.k_ELobbyComparisonEqual);
             SteamMatchmaking.RequestLobbyList();
         }
 
@@ -355,8 +344,12 @@ namespace TW
             }
             catch (Exception ex)
             {
+                Debug.LogWarning($"Failed to refresh lobby list: {ex.Message}");
             }
-            refreshLobbyListButton.interactable = true;
+            finally
+            {
+                refreshLobbyListButton.interactable = true;
+            }
         }
 
         #endregion
@@ -369,7 +362,6 @@ namespace TW
             if (currentLobbyId == null) return;
             CSteamID LobbyId = currentLobbyId;
 
-            Debug.Log("Carregando lista de jogadores");
 
             foreach (Transform item in playerListTransform)
                 Destroy(item.gameObject);
@@ -479,7 +471,7 @@ namespace TW
 
         private void JoinLobbyViaModal(CSteamID lobbyId)
         {
-            if (!ValidatePassword(ref lobbyModalPasswordInput, ref lobbyModalPasswordInputError)) return;
+            if (!ValidatePassword(ref lobbyModalPasswordInput, ref lobbyModalPasswordInputError, allowEmpty: false)) return;
             if (JoinLobbyById(lobbyId, lobbyModalPasswordInput.text))
             {
                 joinModalTransform.gameObject.SetActive(false);
@@ -514,11 +506,8 @@ namespace TW
         {
             if (currentLobbyId == null) return;
             startButton.interactable = false;
-            Debug.Log("ConnectToSteamID = ((ulong)SteamMatchmaking.GetLobbyOwner(currentLobbyId)");
             NetworkManager.Singleton.GetComponent<SteamNetworkingSocketsTransport>().ConnectToSteamID = ((ulong)SteamMatchmaking.GetLobbyOwner(currentLobbyId));
-            Debug.Log("SetLobbyData(currentLobbyId, \"start_server\", \"true\")");
             SteamMatchmaking.SetLobbyData(currentLobbyId, "start_server", "true");
-            Debug.Log("StartHost()");
             NetworkManager.Singleton.StartHost();
 
             if (NetworkManager.Singleton.IsHost)
@@ -532,7 +521,6 @@ namespace TW
 
         public void StartClient()
         {
-            Debug.Log($"hasTriedToStartClient {hasTriedToStartClient}");
             if (currentLobbyId == null || hasTriedToStartClient) return;
             if (
                 !IsLobbyHost() && 
@@ -550,7 +538,7 @@ namespace TW
             if (currentLobbyId == null) return;
             if (NetworkManager.Singleton.ConnectedClientsList.Count != SteamMatchmaking.GetNumLobbyMembers(currentLobbyId)) return;
 
-            NetworkManager.Singleton.SceneManager.LoadScene("TestScenarioSize", LoadSceneMode.Single);
+            NetworkManager.Singleton.SceneManager.LoadScene(GameSceneName, LoadSceneMode.Single);
         }
 
         private void CheckIfIsHost()

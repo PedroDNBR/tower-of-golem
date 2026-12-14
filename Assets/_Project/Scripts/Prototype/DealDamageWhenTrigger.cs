@@ -10,97 +10,68 @@ namespace TW
         [SerializeField] protected float damage;
         [SerializeField] protected Elements element;
 
-        protected BaseHealth characterBaseHealth;
-
-        public BaseHealth CharacterBaseHealth { set => characterBaseHealth = value; get => characterBaseHealth; }
-
         [SerializeField]
         protected bool destroyWhenDamage = false;
 
         [SerializeField]
         protected bool ignoreOrigin = false;
 
+        [SerializeField]
+        protected List<DealDamageWhenTrigger> spawnDamageTriggersWhenDestroyed;
 
         [HideInInspector]
         public PlayerController playerController;
 
-        [SerializeField]
-        protected List<DealDamageWhenTrigger> spawnDamageTriggersWhenDestroyed;
-
         public PoolObject poolObject;
 
-        public virtual void OnEnable()
-        {
-            this.enabled = NetworkManager.Singleton == null ? true : NetworkManager.Singleton.IsServer;
-        }
+        protected BaseHealth characterBaseHealth;
+
+        public BaseHealth CharacterBaseHealth { set => characterBaseHealth = value; get => characterBaseHealth; }
+
+        protected static bool IsServer => NetworkManager.Singleton == null || NetworkManager.Singleton.IsServer;
+
+        public virtual void OnEnable() => enabled = IsServer;
 
         protected virtual void Start()
         {
             if (characterBaseHealth == null)
-                characterBaseHealth = GetComponentInChildren<BaseHealth>();
-
-            if (characterBaseHealth == null)
-                characterBaseHealth = GetComponentInParent<BaseHealth>();
-
-            if (characterBaseHealth == null)
-                characterBaseHealth = GetComponent<BaseHealth>();
+                characterBaseHealth = ComponentUtils.FindInHierarchy<BaseHealth>(gameObject);
         }
 
+        /// <summary>Returns true when the hit landed, so callers can consume the projectile.</summary>
         protected virtual bool HandleDamage(Collider other)
         {
-            if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer) return false;
+            if (!IsServer) return false;
+            if (!ignoreOrigin && characterBaseHealth == null && playerController == null) return false;
+            if (other.GetComponent<ShouldReceiveDamage>() == null) return false;
 
-            if (!ignoreOrigin)
-                if (characterBaseHealth == null && playerController == null) return false;
-
-            ShouldReceiveDamage shouldReceiveDamage = other.GetComponent<ShouldReceiveDamage>();
-
-            //if (shouldReceiveDamage == null) shouldReceiveDamage = other.GetComponentInChildren<ShouldReceiveDamage>();
-            //if (shouldReceiveDamage == null) shouldReceiveDamage = other.GetComponentInParent<ShouldReceiveDamage>();
-
-            if (shouldReceiveDamage == null) return false;
-
-            BaseHealth health = other.GetComponent<BaseHealth>();
-            if (health == null)
-                health = other.GetComponentInChildren<BaseHealth>();
-
-            if (health == null)
-                health = other.GetComponentInParent<BaseHealth>();
-
+            BaseHealth health = ComponentUtils.FindInHierarchy<BaseHealth>(other);
             if (health == null) return false;
 
-            if (!canDamageOrigin)
-            {
-                if (characterBaseHealth == health) return false;
-            }
+            if (!canDamageOrigin && characterBaseHealth == health) return false;
 
-            if (playerController != null && health is EnemyHealth)
-            {
-                (health as EnemyHealth).TakeDamage(element, damage, playerController);
-            }
+            // Routing through the player overload lets the AI credit threat to whoever hit it.
+            if (playerController != null && health is EnemyHealth enemyHealth)
+                enemyHealth.TakeDamage(element, damage, playerController);
             else
-            {
                 health.TakeDamage(element, damage, gameObject);
-            }
 
             return true;
         }
 
         public virtual void OnDisable()
         {
-            if (spawnDamageTriggersWhenDestroyed.Count <= 0) return;
+            if (spawnDamageTriggersWhenDestroyed == null || spawnDamageTriggersWhenDestroyed.Count == 0) return;
 
-            for (int i = 0; i < spawnDamageTriggersWhenDestroyed.Count; ++i)
+            foreach (DealDamageWhenTrigger prefab in spawnDamageTriggersWhenDestroyed)
             {
-                var trigger = Instantiate(spawnDamageTriggersWhenDestroyed[i].gameObject, transform.position, transform.rotation);
-                DealDamageWhenTrigger dealDamageWhenTrigger = trigger.GetComponent<DealDamageWhenTrigger>();
-                if (dealDamageWhenTrigger != null)
-                {
-                    if (CharacterBaseHealth != null)
-                        dealDamageWhenTrigger.CharacterBaseHealth = CharacterBaseHealth;
-                    if (playerController != null)
-                        dealDamageWhenTrigger.playerController = playerController;
-                }
+                GameObject spawned = Instantiate(prefab.gameObject, transform.position, transform.rotation);
+
+                DealDamageWhenTrigger trigger = spawned.GetComponent<DealDamageWhenTrigger>();
+                if (trigger == null) continue;
+
+                if (characterBaseHealth != null) trigger.CharacterBaseHealth = characterBaseHealth;
+                if (playerController != null) trigger.playerController = playerController;
             }
         }
     }

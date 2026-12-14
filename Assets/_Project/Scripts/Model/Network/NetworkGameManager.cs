@@ -8,6 +8,9 @@ namespace TW
 {
     public class NetworkGameManager : NetworkManager
     {
+        private const float AllPlayersDiedCheckDelay = 1f;
+        private const float RestartDelay = 2f;
+
         [SerializeField]
         public GameObject newPlayerPrefab;
 
@@ -17,52 +20,52 @@ namespace TW
         [SerializeField]
         public GameObject dialogue;
 
-        public Dictionary<ulong, NetworkObject> players = new Dictionary<ulong, NetworkObject>();
-
-        public Dictionary<ulong, NetworkObject> spectators = new Dictionary<ulong, NetworkObject>();
-
-        public Dictionary<ulong, NetworkObject> mobs = new Dictionary<ulong, NetworkObject>();
+        public Dictionary<ulong, NetworkObject> players = new();
+        public Dictionary<ulong, NetworkObject> spectators = new();
+        public Dictionary<ulong, NetworkObject> mobs = new();
 
         public DialogueMenu DialogMenu;
 
         private void Start()
         {
-            UnityEngine.SceneManagement.SceneManager.activeSceneChanged += (UnityEngine.SceneManagement.Scene scene1, UnityEngine.SceneManagement.Scene scene2) =>
-            {
-                ClearVariables();
-            };
+            UnityEngine.SceneManagement.SceneManager.activeSceneChanged += (Scene from, Scene to) => ClearVariables();
         }
 
         public void SpawnPlayers(Transform[] spawnPoints = null)
         {
             if (!IsServer) return;
 
-            GameObject dialogueobj = Instantiate(dialogue);
+            GameObject dialogueObj = Instantiate(dialogue);
+            dialogueObj.GetComponent<NetworkObject>().Spawn(true);
+            DialogMenu = dialogueObj.GetComponent<DialogueMenu>();
 
-            dialogueobj.GetComponent<NetworkObject>().Spawn(true);
-
-            DialogMenu = dialogueobj.GetComponent<DialogueMenu>();
-
+            bool hasSpawnPoints = spawnPoints != null && spawnPoints.Length > 0;
             int i = 0;
-            foreach (var client in ConnectedClientsIds)
+
+            foreach (ulong client in ConnectedClientsIds)
             {
                 Vector3 position = Vector3.zero;
                 Quaternion rotation = Quaternion.identity;
-                if (spawnPoints != null && spawnPoints.Length > 0)
+
+                if (hasSpawnPoints)
                 {
-                    position = spawnPoints[i].transform.position;
-                    rotation = spawnPoints[i].transform.rotation;
-                    if (i >= spawnPoints.Length)
-                        i = 0;
-                    else
-                        i++;
+                    // Wrap around so more players than spawn points still spawn somewhere valid.
+                    Transform spawnPoint = spawnPoints[i % spawnPoints.Length];
+                    position = spawnPoint.position;
+                    rotation = spawnPoint.rotation;
+                    i++;
                 }
+
                 GameObject newPlayer = Instantiate(newPlayerPrefab, position, rotation);
                 NetworkObject networkObject = newPlayer.GetComponent<NetworkObject>();
                 networkObject.SpawnAsPlayerObject(client, true);
                 players.Add(client, networkObject);
 
-                if (ConnectedClients.Count > 1) networkObject.GetComponentInChildren<BaseHealth>().onDeath += () => Invoke(nameof(CheckAllPlayersDied), 1f);
+                if (ConnectedClients.Count > 1)
+                {
+                    networkObject.GetComponentInChildren<BaseHealth>().onDeath +=
+                        () => Invoke(nameof(CheckAllPlayersDied), AllPlayersDiedCheckDelay);
+                }
             }
         }
 
@@ -74,8 +77,8 @@ namespace TW
 
         public void SpawnSpectator(ulong client)
         {
-            GameObject newPlayer = Instantiate(spectatorPrefab);
-            NetworkObject networkObject = newPlayer.GetComponent<NetworkObject>();
+            GameObject newSpectator = Instantiate(spectatorPrefab);
+            NetworkObject networkObject = newSpectator.GetComponent<NetworkObject>();
             networkObject.SpawnAsPlayerObject(client, true);
             spectators.Add(client, networkObject);
         }
@@ -89,10 +92,12 @@ namespace TW
         public GameObject SpawnMob(GameObject mob, Transform spawnPoint)
         {
             if (!IsServer) return null;
+
             GameObject newMob = Instantiate(mob, spawnPoint.position, spawnPoint.rotation);
             NetworkObject networkObject = newMob.GetComponent<NetworkObject>();
             networkObject.Spawn(true);
             mobs.Add(networkObject.NetworkObjectId, networkObject);
+
             newMob.GetComponent<EnemyHealth>().onDeath += () => DespawnMob(networkObject, true);
 
             return newMob;
@@ -106,57 +111,42 @@ namespace TW
 
         private void ClearVariables()
         {
-            foreach (var item in players)
-            {
-                if (item.Value != null)
-                {
-                    item.Value.Despawn();
-                    if (item.Value != null) Destroy(item.Value.gameObject);
-                }
-            }
-            players = new Dictionary<ulong, NetworkObject>();
+            DespawnAll(players);
+            DespawnAll(spectators);
+            DespawnAll(mobs);
+        }
 
-            foreach (var item in spectators)
+        private static void DespawnAll(Dictionary<ulong, NetworkObject> tracked)
+        {
+            foreach (NetworkObject networkObject in tracked.Values)
             {
-                if (item.Value != null)
-                {
-                    item.Value.Despawn();
-                    if (item.Value != null) Destroy(item.Value.gameObject);
-                }
-            }
-            spectators = new Dictionary<ulong, NetworkObject>();
+                if (networkObject == null) continue;
 
-            foreach (var item in mobs)
-            {
-                if (item.Value != null)
-                {
-                    item.Value.Despawn();
-                    if (item.Value != null) Destroy(item.Value.gameObject);
-                }
+                networkObject.Despawn();
+                if (networkObject != null) Destroy(networkObject.gameObject);
             }
-            mobs = new Dictionary<ulong, NetworkObject>();
+
+            tracked.Clear();
         }
 
         private void CheckAllPlayersDied()
         {
-            if(!IsServer) return;
+            if (!IsServer) return;
 
-            Debug.Log("CheckAllPlayersDied");
-
-            var aliveKeys = players
-                .Where(p => p.Value != null && !p.Value.IsLocalPlayer && (p.Value.GetComponentInChildren<PlayerHealth>() == null || (p.Value.GetComponentInChildren<PlayerHealth>() != null && p.Value.GetComponentInChildren<PlayerHealth>().health.Value >= 0)))
-                .ToList();
-
-            if (aliveKeys.Count <= 0)
-            {
-                Invoke(nameof(RestartScene), 2);
-            }
+            bool anyAlive = players.Values.Any(IsAlive);
+            if (!anyAlive) Invoke(nameof(RestartScene), RestartDelay);
         }
 
-        private void RestartScene()
+        private static bool IsAlive(NetworkObject player)
         {
-            SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name, LoadSceneMode.Single);
+            if (player == null || player.IsLocalPlayer) return false;
+
+            PlayerHealth health = player.GetComponentInChildren<PlayerHealth>();
+            return health == null || health.Health > 0;
         }
+
+        private void RestartScene() =>
+            SceneManager.LoadScene(
+                UnityEngine.SceneManagement.SceneManager.GetActiveScene().name, LoadSceneMode.Single);
     }
 }
-

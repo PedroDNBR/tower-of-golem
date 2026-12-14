@@ -1,33 +1,32 @@
-using System;
-using System.Reflection;
 using UnityEngine;
 
 namespace TW
 {
+    /// <summary>Target of the "SwitchAIState" animation event; the event argument is a state name.</summary>
     public class SwitchStateAnimator : MonoBehaviour
     {
         protected EnemyController enemyController;
+
         public EnemyController EnemyController
         {
             get => enemyController;
-            set => enemyController = value; 
+            set => enemyController = value;
         }
 
         public void SwitchAIState(string state)
         {
-            Type statesType = typeof(States);
+            if (!NetworkGameManager.Singleton.IsServer || enemyController == null) return;
 
-            FieldInfo field = statesType.GetField(state, BindingFlags.Public | BindingFlags.Static);
+            BaseAI baseAI = enemyController.BaseAI;
+            IAIState newState = baseAI.StateSet.GetByName(state);
 
-            if (field != null)
+            if (newState == null)
             {
-                object value = field.GetValue(null);
-                if(NetworkGameManager.Singleton.IsServer)
-                    enemyController.BaseAI.SwitchState(value as IAIState);
+                Debug.LogWarning($"Unknown AI state '{state}' requested by animation event", this);
+                return;
             }
-            else
-            {
-            }
+
+            baseAI.SwitchState(newState);
         }
     }
 }

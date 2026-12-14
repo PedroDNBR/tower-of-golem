@@ -1,5 +1,3 @@
-using Unity.Netcode;
-
 namespace TW
 {
     public class PlayerHealth : BaseHealth
@@ -9,27 +7,7 @@ namespace TW
         public override void OnNetworkSpawn()
         {
             base.OnNetworkSpawn();
-
-            onDeath += StartDeath;
-        }
-
-        private void StartDeath()
-        {
-            //DieServerRpc();
-            Die();
-        }
-
-        [ClientRpc(RequireOwnership = false)]
-        private void DieClientRpc()
-        {
-            Die();
-        }
-
-        [ServerRpc(RequireOwnership = false)]
-        private void DieServerRpc()
-        {
-            Die();
-            DieClientRpc();
+            onDeath += Die;
         }
 
         private void Die()

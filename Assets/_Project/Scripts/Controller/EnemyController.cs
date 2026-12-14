@@ -26,6 +26,24 @@ namespace TW
 
         protected virtual void OnEnable()
         {
+            ResolveComponents();
+
+            if (DialogueMenu.instance == null) return;
+
+            DialogueMenu.instance.OnDialogStarted += DisableAI;
+            DialogueMenu.instance.OnDialogEnded += EnableAI;
+        }
+
+        private void OnDisable()
+        {
+            if (DialogueMenu.instance == null) return;
+
+            DialogueMenu.instance.OnDialogStarted -= DisableAI;
+            DialogueMenu.instance.OnDialogEnded -= EnableAI;
+        }
+
+        private void ResolveComponents()
+        {
             enemyUI = GetComponent<EnemyUI>();
             baseAI = GetComponent<BaseAI>();
             enemyHealth = GetComponent<EnemyHealth>();
@@ -35,21 +53,6 @@ namespace TW
             enemyAttackSpawner = GetComponentInChildren<EnemyAttackSpawner>();
             switchStateAnimator = GetComponentInChildren<SwitchStateAnimator>();
             changeHealthValuesAnimator = GetComponentInChildren<ChangeHealthValuesAnimator>();
-
-            if (DialogueMenu.instance != null)
-            {
-                DialogueMenu.instance.OnDialogStarted += DisableAI;
-                DialogueMenu.instance.OnDialogEnded += EnableAI;
-            }
-        }
-
-        private void OnDisable()
-        {
-            if (DialogueMenu.instance != null)
-            {
-                DialogueMenu.instance.OnDialogStarted -= DisableAI;
-                DialogueMenu.instance.OnDialogEnded -= EnableAI;
-            }
         }
 
         private void DisableAI()
@@ -66,12 +69,9 @@ namespace TW
         {
             if (DialogueMenu.instance != null)
             {
-                if (DialogueMenu.instance.gameObject.activeSelf)
-                    DisableAI();
-                else
-                    EnableAI();
+                if (DialogueMenu.instance.gameObject.activeSelf) DisableAI();
+                else EnableAI();
             }
-
 
             enemyHealth.EnemyController = this;
 
@@ -83,62 +83,16 @@ namespace TW
             animatorController.Agent = baseAI.Agent;
             animatorController.Init();
 
-            if(switchStateAnimator != null)
-                switchStateAnimator.EnemyController = this;
-
-            if (changeHealthValuesAnimator != null)
-                changeHealthValuesAnimator.enemyHealth = enemyHealth;
-
-
-            if (enemyAttackSpawner != null)
-            {
-                enemyAttackSpawner.OriginHealth = enemyHealth;
-            }
+            if (switchStateAnimator != null) switchStateAnimator.EnemyController = this;
+            if (changeHealthValuesAnimator != null) changeHealthValuesAnimator.enemyHealth = enemyHealth;
+            if (enemyAttackSpawner != null) enemyAttackSpawner.OriginHealth = enemyHealth;
         }
 
-        public void SetHealthValuesInSlider()
-        {
+        public void SetHealthValuesInSlider() =>
             enemyUI.HealthValueToSliderValue(enemyHealth.Health, enemyHealth.MaxHealth);
-        }
 
-        public void SetHealthListener() =>
-            enemyHealth.onHealthChanged += enemyUI.HealthValueToSliderValue;
+        public void SetHealthListener() => enemyHealth.onHealthChanged += enemyUI.HealthValueToSliderValue;
 
-        public void UnsetHealthListener() =>
-            enemyHealth.onHealthChanged -= enemyUI.HealthValueToSliderValue;
-
-        //protected virtual void Die()
-        //{
-        //    if (!NetworkManager.Singleton.IsServer) return;
-
-        //    baseAI.Die();
-        //    baseAI.enabled = false;
-        //    enemyAttackEnableColliders.DestroyAllColliders();
-        //    if (enemyAttackSpawner != null)
-        //    {
-        //        enemyAttackSpawner.enabled = false;
-        //    }
-        //    animatorController.enabled = false;
-        //    DieServerRpc();
-        //    Destroy(enemyHealth);
-        //}
-
-        //[ServerRpc]
-        //public void DieServerRpc()
-        //{
-        //    DieClientRpc();
-        //}
-
-        //[ClientRpc]
-        //public void DieClientRpc()
-        //{
-        //    enemyHealth.InvokeHealthUpdateCallback();
-        //    enemyHealth.enabled = false;
-        //    if (enemyUI != null)
-        //    {
-        //        enemyUI.SetEnemyStatsVisible(false);
-        //        enemyUI.enabled = false;
-        //    }
-        //}
+        public void UnsetHealthListener() => enemyHealth.onHealthChanged -= enemyUI.HealthValueToSliderValue;
     }
 }

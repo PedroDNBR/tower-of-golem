@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Pool;
@@ -9,134 +8,84 @@ namespace TW
     {
         public static ObjectPoolController instance;
 
-        private void Awake() => instance = this;
-
         [SerializeField]
         List<SpellTypeGameObject> availableSpells = new List<SpellTypeGameObject>();
-        
-        Dictionary<string, GameObject> availableSpellsDictonary = new Dictionary<string, GameObject>();
-
-        public Dictionary<string, IObjectPool<PoolObject>> spellsPool = new Dictionary<string, IObjectPool<PoolObject>>();
 
         [SerializeField]
         List<SpellTypeGameObject> availableParticles = new List<SpellTypeGameObject>();
 
-        Dictionary<string, GameObject> availableParticlesDictonary = new Dictionary<string, GameObject>();
+        public Dictionary<string, IObjectPool<PoolObject>> spellsPool = new();
+        public Dictionary<string, IObjectPool<PoolObject>> particlesPool = new();
 
-        public Dictionary<string, IObjectPool<PoolObject>> particlesPool = new Dictionary<string, IObjectPool<PoolObject>>();
+        private readonly Dictionary<string, GameObject> spellPrefabs = new();
+        private readonly Dictionary<string, GameObject> particlePrefabs = new();
 
-        // Good memories
-        //private IObjectPool<GameObject> _pool;
-
-        //private string _spellId;
+        private void Awake() => instance = this;
 
         private void Start()
         {
-            SetupSpellPool();
-            SetupParticlePool();
+            SetupPool(availableSpells, spellPrefabs, spellsPool);
+            SetupPool(availableParticles, particlePrefabs, particlesPool);
         }
 
-        private void SetupSpellPool()
+        private void SetupPool(
+            List<SpellTypeGameObject> available,
+            Dictionary<string, GameObject> prefabs,
+            Dictionary<string, IObjectPool<PoolObject>> pools)
         {
-            foreach (var spell in availableSpells)
+            foreach (SpellTypeGameObject item in available)
             {
-                availableSpellsDictonary.Add(spell.spellId, spell.prefab);
+                prefabs[item.spellId] = item.prefab;
 
-                spellsPool.Add(
-                    spell.spellId,
-                    new ObjectPool<PoolObject>(
-                            createFunc: () => CreateItem(spell.spellId, availableSpellsDictonary, spellsPool),
-                            actionOnGet: OnGet,
-                            actionOnRelease: OnRelease,
-                            actionOnDestroy: OnDestroyItem,
-                            collectionCheck: true,   // helps catch double-release mistakes
-                            defaultCapacity: spell.defaultCapacity,
-                            maxSize: spell.maxSize
-                        )
-                    );
+                pools[item.spellId] = new ObjectPool<PoolObject>(
+                    createFunc: () => CreateItem(item.spellId, prefabs, pools),
+                    actionOnGet: poolObject => poolObject.gameObject.SetActive(true),
+                    actionOnRelease: poolObject => poolObject.gameObject.SetActive(false),
+                    actionOnDestroy: poolObject => Destroy(poolObject.gameObject),
+                    collectionCheck: true,
+                    defaultCapacity: item.defaultCapacity,
+                    maxSize: item.maxSize
+                );
             }
         }
 
-        private void SetupParticlePool()
+        private PoolObject CreateItem(
+            string itemId,
+            Dictionary<string, GameObject> prefabs,
+            Dictionary<string, IObjectPool<PoolObject>> pools)
         {
-            foreach (var particle in availableParticles)
-            {
-                availableParticlesDictonary.Add(particle.spellId, particle.prefab);
-
-                particlesPool.Add(
-                    particle.spellId,
-                    new ObjectPool<PoolObject>(
-                            createFunc: () => CreateItem(particle.spellId, availableParticlesDictonary, particlesPool),
-                            actionOnGet: OnGet,
-                            actionOnRelease: OnRelease,
-                            actionOnDestroy: OnDestroyItem,
-                            collectionCheck: true,   // helps catch double-release mistakes
-                            defaultCapacity: particle.defaultCapacity,
-                            maxSize: particle.maxSize
-                        )
-                    );
-            }
-        }
-
-        private PoolObject CreateItem(string itemId, Dictionary<string, GameObject> availableItemsDictionary, Dictionary<string, IObjectPool<PoolObject>> itemPool)
-        {
-            GameObject instantiatedSpell = Instantiate(availableItemsDictionary[itemId], Vector3.zero, Quaternion.identity);
-            PoolObject poolObject = instantiatedSpell.GetComponent<PoolObject>();
-            poolObject.onReturnToPool += () => itemPool[itemId].Release(poolObject);
+            GameObject instantiated = Instantiate(prefabs[itemId], Vector3.zero, Quaternion.identity);
+            PoolObject poolObject = instantiated.GetComponent<PoolObject>();
+            poolObject.onReturnToPool += () => pools[itemId].Release(poolObject);
             return poolObject;
         }
 
-        private void OnGet(PoolObject poolObject)
-        {
-            poolObject.gameObject.SetActive(true);
-        }
+        public PoolObject InstantiateSpell(string spellId, Vector3 targetPosition, Quaternion targetRotation) =>
+            Take(spellsPool, spellId, targetPosition, targetRotation);
 
-        // Called when an item is returned to the pool.
-        private void OnRelease(PoolObject poolObject)
-        {
-            poolObject.gameObject.SetActive(false);
-        }
+        public PoolObject InstantiateParticle(string particleId, Vector3 targetPosition, Quaternion targetRotation) =>
+            Take(particlesPool, particleId, targetPosition, targetRotation);
 
-        // Called when the pool decides to destroy an item (e.g., above max size).
-        private void OnDestroyItem(PoolObject poolObject)
-        {
-            Destroy(poolObject.gameObject);
-        }
+        public PoolObject Instantiate(PoolKind kind, string id, Vector3 targetPosition, Quaternion targetRotation) =>
+            kind == PoolKind.Particle
+                ? InstantiateParticle(id, targetPosition, targetRotation)
+                : InstantiateSpell(id, targetPosition, targetRotation);
 
-        public PoolObject InstantiateSpell(string spellId, Vector3 targetPosition, Quaternion targetRotation)
+        private static PoolObject Take(
+            Dictionary<string, IObjectPool<PoolObject>> pools,
+            string id,
+            Vector3 targetPosition,
+            Quaternion targetRotation)
         {
-            var pooledObject = spellsPool[spellId].Get();
-            pooledObject.transform.position = targetPosition;
-            pooledObject.transform.rotation = targetRotation;
+            if (!pools.TryGetValue(id, out IObjectPool<PoolObject> pool))
+            {
+                Debug.LogError($"No pool registered for id '{id}'");
+                return null;
+            }
+
+            PoolObject pooledObject = pool.Get();
+            pooledObject.transform.SetPositionAndRotation(targetPosition, targetRotation);
             return pooledObject;
         }
-
-        public PoolObject InstantiateParticle(string particleId, Vector3 targetPosition, Quaternion targetRotation)
-        {
-            var pooledObject = particlesPool[particleId].Get();
-            pooledObject.transform.position = targetPosition;
-            pooledObject.transform.rotation = targetRotation;
-            return pooledObject;
-        }
-    }
-
-    [Serializable]
-    public class PoolGameObject
-    {
-        public GameObject prefab;
-        public int defaultCapacity = 10;
-        public int maxSize = 50;
-    }
-
-    [Serializable]
-    public class SpellTypeGameObject : PoolGameObject
-    {
-        public string spellId;
-    }
-
-    [Serializable]
-    public class ParticleGameObject : PoolGameObject
-    {
-        public string particleId;
     }
 }

@@ -24,72 +24,57 @@ namespace TW
         public MeshRenderer scenarioLimit;
         public Vector2 cameraClamp;
 
-
         private void Start()
         {
-            if(IsServer)
-                BossArea.instance.onBossSpawned += () => CloseDoorsOnBossFightStartServerRpc(.5f);
+            if (IsServer) BossArea.instance.onBossSpawned += () => CloseDoorsOnBossFightStartServerRpc(.5f);
         }
 
-        public async Task OpenDoorsLerp(float lerpTime)
-        {
-            Vector3 leftRotation = new Vector3(-90, 0, leftDoorOpenRotation);
-            Vector3 rightRotation = new Vector3(-90, 0, doorOpenRotation);
+        public Task OpenDoorsLerp(float lerpTime) =>
+            LerpDoors(
+                new Vector3(-90, 0, leftDoorOpenRotation),
+                new Vector3(-90, 0, doorOpenRotation),
+                lerpTime);
 
-            await LerpDoors(leftRotation, rightRotation, lerpTime);
-        }
-
-        public async Task CloseDoorsLerp(float lerpTime)
+        public Task CloseDoorsLerp(float lerpTime)
         {
             BossArea.instance.transform.localScale = BossArea.instance.startScale;
-            Vector3 leftRotation = new Vector3(-90, 0, leftDoorClosedRotation);
-            Vector3 rightRotation = new Vector3(-90, 0, doorClosedRotation);
 
-            await LerpDoors(leftRotation, rightRotation, lerpTime);
+            return LerpDoors(
+                new Vector3(-90, 0, leftDoorClosedRotation),
+                new Vector3(-90, 0, doorClosedRotation),
+                lerpTime);
         }
 
         private async Task LerpDoors(Vector3 leftRotation, Vector3 rightRotation, float lerpTime)
         {
-            Debug.Log("Lerping doors");
-
-            float currentLerpTime = 0f;
-
             Quaternion leftStart = bossArenaLeftDoor.transform.rotation;
             Quaternion rightStart = bossArenaRightDoor.transform.rotation;
+            Quaternion leftEnd = Quaternion.Euler(leftRotation);
+            Quaternion rightEnd = Quaternion.Euler(rightRotation);
 
+            float currentLerpTime = 0f;
             while (currentLerpTime < lerpTime)
             {
                 float t = currentLerpTime / lerpTime;
-                Debug.Log($"Lerping doors: {t * 100}%");
-                bossArenaLeftDoor.transform.rotation = Quaternion.Lerp(leftStart, Quaternion.Euler(leftRotation), t);
-                bossArenaRightDoor.transform.rotation = Quaternion.Lerp(rightStart, Quaternion.Euler(rightRotation), t);
+                bossArenaLeftDoor.transform.rotation = Quaternion.Lerp(leftStart, leftEnd, t);
+                bossArenaRightDoor.transform.rotation = Quaternion.Lerp(rightStart, rightEnd, t);
 
                 currentLerpTime += Time.deltaTime;
-                await Task.Yield(); // Espera o pr�ximo frame
+                await Task.Yield();
             }
 
-            // Garante a rota��o final exata
-            bossArenaLeftDoor.transform.rotation = Quaternion.Euler(leftRotation);
-            bossArenaRightDoor.transform.rotation = Quaternion.Euler(rightRotation);
+            bossArenaLeftDoor.transform.rotation = leftEnd;
+            bossArenaRightDoor.transform.rotation = rightEnd;
         }
-
 
         [ServerRpc]
         private void CloseDoorsOnBossFightStartServerRpc(float lerpTime)
         {
             CloseDoorsOnBossFightStartClientRpc(lerpTime);
-            CloseDoorsOnBossFightStartClient(lerpTime);
+            _ = CloseDoorsLerp(lerpTime);
         }
 
         [ClientRpc]
-        private void CloseDoorsOnBossFightStartClientRpc(float lerpTime)
-        {
-            CloseDoorsOnBossFightStartClient(lerpTime);
-        }
-
-        private async void CloseDoorsOnBossFightStartClient(float lerpTime)
-        {
-            await CloseDoorsLerp(lerpTime);
-        }
+        private void CloseDoorsOnBossFightStartClientRpc(float lerpTime) => _ = CloseDoorsLerp(lerpTime);
     }
 }

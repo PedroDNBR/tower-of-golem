@@ -15643,7 +15643,7 @@ MonoBehaviour:
   m_OverrideVoxelSize: 0
   m_VoxelSize: 0.23333333
   m_MinRegionArea: 2
-  m_NavMeshData: {fileID: 23800000, guid: 5da32626d90d9e4459dc265ba8f1597e, type: 2}
+  m_NavMeshData: {fileID: 23800000, guid: 1ce4526f35169024089d638df083543e, type: 2}
   m_BuildHeightMesh: 0
 --- !u!1001 &1285737491
 PrefabInstance:
@@ -16591,8 +16591,8 @@ MonoBehaviour:
   element: 0
   destroyWhenDamage: 0
   ignoreOrigin: 1
-  playerController: {fileID: 0}
   spawnDamageTriggersWhenDestroyed: []
+  playerController: {fileID: 0}
   poolObject: {fileID: 0}
   damageInterval: 0.2
 --- !u!64 &1351550594
@@ -17045,9 +17045,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   boss: {fileID: 0}
-  bossPrefab: {fileID: 5100843007079931135, guid: ea118dc8dafc0314fb735c17ea6356f8,
-    type: 3}
-  spawnPoint: {fileID: 0}
   bossFightSceneName: 
   startScale: {x: 0, y: 0, z: 0}
 --- !u!64 &1372592871
@@ -18772,8 +18769,8 @@ MonoBehaviour:
   element: 0
   destroyWhenDamage: 0
   ignoreOrigin: 1
-  playerController: {fileID: 0}
   spawnDamageTriggersWhenDestroyed: []
+  playerController: {fileID: 0}
   poolObject: {fileID: 0}
   damageInterval: 0.2
 --- !u!65 &1572284289
@@ -32316,8 +32313,8 @@ MonoBehaviour:
   element: 0
   destroyWhenDamage: 0
   ignoreOrigin: 1
-  playerController: {fileID: 0}
   spawnDamageTriggersWhenDestroyed: []
+  playerController: {fileID: 0}
   poolObject: {fileID: 0}
   damageInterval: 0.2
 --- !u!65 &1757305352
@@ -45786,8 +45783,8 @@ MonoBehaviour:
   element: 0
   destroyWhenDamage: 0
   ignoreOrigin: 1
-  playerController: {fileID: 0}
   spawnDamageTriggersWhenDestroyed: []
+  playerController: {fileID: 0}
   poolObject: {fileID: 0}
   damageInterval: 0.2
 --- !u!65 &1973794092

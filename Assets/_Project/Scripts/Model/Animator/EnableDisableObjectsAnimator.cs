@@ -1,7 +1,5 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
-
 
 namespace TW
 {
@@ -10,52 +8,42 @@ namespace TW
         [SerializeField]
         private List<GameObjectName> gameObjects = new List<GameObjectName>();
 
-        Dictionary<string, GameObject> objects = new Dictionary<string, GameObject>();
-        Dictionary<string, bool> objectsShouldNotDisable = new Dictionary<string, bool>();
+        private readonly Dictionary<string, GameObjectName> objects = new();
 
         private void Start()
         {
-            // if (!NetworkManager.Singleton.IsServer) return;
-            for (int i = 0; i < gameObjects.Count; i++)
-            {
-                objects.Add(gameObjects[i].colliderName, gameObjects[i].gObject);
-                objectsShouldNotDisable.Add(gameObjects[i].colliderName, gameObjects[i].shouldNotDisable);
-            }
+            foreach (GameObjectName entry in gameObjects)
+                objects[entry.colliderName] = entry;
         }
 
+        /// <summary>Animation event; accepts a comma separated list of object names.</summary>
         public void EnableGameObject(string name) => SetGameObjects(name, true);
 
         public void DisableGameObject(string name) => SetGameObjects(name, false);
 
         private void SetGameObjects(string name, bool isEnabled)
         {
-            // if (!NetworkManager.Singleton.IsServer) return;
-            string[] objectNames = name.Split(",");
-            for (int i = 0; i < objectNames.Length; i++)
-                objects[objectNames[i]].SetActive(isEnabled);
+            foreach (string objectName in name.Split(','))
+            {
+                if (objects.TryGetValue(objectName, out GameObjectName entry) && entry.gObject != null)
+                    entry.gObject.SetActive(isEnabled);
+            }
         }
 
         public void DestroyAllColliders()
         {
-            for (int i = 0; i < gameObjects.Count; i++)
-                Destroy(gameObjects[i].gObject);
+            foreach (GameObjectName entry in gameObjects)
+            {
+                if (entry.gObject != null) Destroy(entry.gObject);
+            }
         }
 
         public void DisableAll()
         {
-            foreach (var item in objects)
+            foreach (GameObjectName entry in objects.Values)
             {
-                if(!objectsShouldNotDisable[item.Key])
-                    DisableGameObject(item.Key);
+                if (!entry.shouldNotDisable && entry.gObject != null) entry.gObject.SetActive(false);
             }
-        }
-
-        [Serializable]
-        class GameObjectName
-        {
-            public string colliderName;
-            public GameObject gObject;
-            public bool shouldNotDisable = false;
         }
     }
 }

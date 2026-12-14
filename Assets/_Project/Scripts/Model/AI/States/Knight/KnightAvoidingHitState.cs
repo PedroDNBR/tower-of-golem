@@ -1,17 +1,19 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace TW
 {
     public class KnightAvoidingHitState : IAIState
     {
+        private const int BackOffChanceOutOfNine = 4;
+
         public void Enter(BaseAI baseAI)
         {
-            Melee knight = baseAI as Melee;
+            if (baseAI is not Melee knight) return;
 
             knight.agent.avoidancePriority = 50;
 
             BaseAI blocker = knight.GetBlockingEnemy();
+            if (blocker == null) return;
 
             knight.circlePos = knight.GetOppositePosition(blocker);
             knight.agent.SetDestination(knight.circlePos);
@@ -19,33 +21,30 @@ namespace TW
 
         public void Execute(BaseAI baseAI)
         {
-            Melee knight = baseAI as Melee;
-
-            if (Vector3.Distance(knight.transform.position, knight.currentPlayerInsight.transform.position) < baseAI.minAttackDistance)
+            if (baseAI.currentPlayerInsight == null)
             {
-                if (Random.Range(0, 9) < 4)
-                {
-                    baseAI.SwitchState(KnightStates.backingOffState);
-                    return;
-                }
-            }
-
-            if (Vector3.Distance(knight.transform.position, knight.circlePos) <= knight.stoppingDistance + .1f)
-            {
-                knight.SwitchState(knight.followPlayerState);
+                baseAI.SwitchState(baseAI.StateSet.Get<RoamingState>());
                 return;
             }
 
-            knight.HandleRotation(true);
+            float distanceToPlayer = Vector3.Distance(
+                baseAI.transform.position, baseAI.currentPlayerInsight.transform.position);
+
+            if (distanceToPlayer < baseAI.minAttackDistance && Random.Range(0, 9) < BackOffChanceOutOfNine)
+            {
+                baseAI.SwitchState(baseAI.StateSet.Get<KnightBackingOffState>());
+                return;
+            }
+
+            if (Vector3.Distance(baseAI.transform.position, baseAI.circlePos) <= baseAI.stoppingDistance + .1f)
+            {
+                baseAI.SwitchState(baseAI.followPlayerState);
+                return;
+            }
+
+            baseAI.HandleRotation(true);
         }
 
-        public void Exit(BaseAI baseAI)
-        {
-            Melee knight = baseAI as Melee;
-
-            knight.circlePos = Vector3.zero;
-        }
+        public void Exit(BaseAI baseAI) => baseAI.circlePos = Vector3.zero;
     }
 }
-
-

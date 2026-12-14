@@ -121,9 +121,7 @@ namespace TW
         [ServerRpc]
         public void HandlePlayerDestroyAndSpectatorServerRpc()
         {
-            Debug.Log("HandlePlayerDeathAndSpectatorServerRpc");
             if (!IsServer) return;
-            Debug.Log("HandlePlayerDeathAndSpectatorServerRpc is server");
             ulong id = networkObject.OwnerClientId;
             ((NetworkGameManager)NetworkManager.Singleton).SpawnSpectator(id);
             ((NetworkGameManager)NetworkManager.Singleton).DespawnPlayer(networkObject);

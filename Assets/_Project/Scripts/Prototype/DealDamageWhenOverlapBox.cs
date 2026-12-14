@@ -15,20 +15,17 @@ namespace TW
 
         private void FixedUpdate()
         {
-            if (NetworkManager.Singleton == null && !NetworkManager.Singleton.IsServer) return;
-                
-            if (Time.time >= nextDamageTime)
-            {
-                Collider[] colliders = Physics.OverlapBox(transform.position + boxOffset, boxSize / 2, transform.rotation, damageMask);
-                if (colliders.Length > 0)
-                {
-                    for (int i = 0; i < colliders.Length; i++)
-                    {
-                        HandleDamage(colliders[i]);
-                        nextDamageTime = Time.time + damageInterval;
-                    }
-                }
-            }
+            if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer) return;
+            if (Time.time < nextDamageTime) return;
+
+            Collider[] colliders = Physics.OverlapBox(
+                transform.position + boxOffset, boxSize / 2, transform.rotation, damageMask);
+            if (colliders.Length == 0) return;
+
+            for (int i = 0; i < colliders.Length; i++)
+                HandleDamage(colliders[i]);
+
+            nextDamageTime = Time.time + damageInterval;
         }
 
         private void OnDrawGizmos()

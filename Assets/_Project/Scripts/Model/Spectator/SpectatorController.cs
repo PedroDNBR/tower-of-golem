@@ -1,5 +1,5 @@
+using System.Collections.Generic;
 using System.Linq;
-using Unity.Collections.LowLevel.Unsafe;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -7,26 +7,27 @@ namespace TW
 {
     public class SpectatorController : NetworkBehaviour
     {
-        private PlayerCamera spectatorCamera;
+        private const ulong NoPlayerSpectated = 99999;
 
         [Header("References")]
         public PlayerInput playerInput;
 
-        private Vector2 analogicAim;
-        private Vector2 mouseAim;
-        private Vector2 lastMouseAim;
+        private readonly NetworkVariable<ulong> currentPlayerSpectedId = new NetworkVariable<ulong>(NoPlayerSpectated);
 
+        private PlayerCamera spectatorCamera;
         private BaseUI spectatorUI;
 
-        //ulong currentPlayerSpectedId;
-
-        private NetworkVariable<ulong> currentPlayerSpectedId = new NetworkVariable<ulong>(99999);
-
         private Transform playerToSpectateTransform;
+        private BaseHealth spectatedHealth;
+
+        public void Awake()
+        {
+            spectatorCamera = GetComponent<PlayerCamera>();
+            spectatorUI = GetComponentInParent<BaseUI>();
+        }
 
         private void OnEnable()
         {
-
             if (DialogueMenu.instance != null)
             {
                 DialogueMenu.instance.OnDialogStarted += DisableInput;
@@ -36,74 +37,65 @@ namespace TW
             SetupPlayerInputs();
         }
 
+        private void OnDisable()
+        {
+            DisableInput();
+
+            if (DialogueMenu.instance != null)
+            {
+                DialogueMenu.instance.OnDialogStarted -= DisableInput;
+                DialogueMenu.instance.OnDialogEnded -= SetupPlayerInputs;
+            }
+        }
+
         public void Start()
         {
-            currentPlayerSpectedId.OnValueChanged += (ulong old, ulong current) =>
-            {
-                var allPlayers = FindObjectsOfType<PlayerController>();
-                foreach (var player in allPlayers)
-                {
-                    var netObj = player.GetComponentInParent<NetworkObject>();
-                    if (netObj != null && netObj.OwnerClientId == current)
-                    {
-                        if(playerToSpectateTransform != null)
-                            playerToSpectateTransform.GetComponent<BaseHealth>().onDeath -= OnPlayerDies;
-
-                        playerToSpectateTransform = player.transform;
-                        playerToSpectateTransform.GetComponent<BaseHealth>().onDeath += OnPlayerDies;
-                        return;
-                    }
-                }
-            };
-
+            currentPlayerSpectedId.OnValueChanged += (ulong previous, ulong current) => FollowPlayer(current);
             RequestInitialSpectateServerRpc();
+        }
+
+        private void FollowPlayer(ulong clientId)
+        {
+            PlayerController target = FindObjectsOfType<PlayerController>()
+                .FirstOrDefault(p =>
+                {
+                    NetworkObject netObj = p.GetComponentInParent<NetworkObject>();
+                    return netObj != null && netObj.OwnerClientId == clientId;
+                });
+
+            if (target == null) return;
+
+            if (spectatedHealth != null) spectatedHealth.onDeath -= OnPlayerDies;
+
+            playerToSpectateTransform = target.transform;
+            spectatedHealth = target.GetComponent<BaseHealth>();
+            if (spectatedHealth != null) spectatedHealth.onDeath += OnPlayerDies;
         }
 
         private void OnPlayerDies() => RequestInitialSpectateServerRpc();
 
         [ServerRpc(RequireOwnership = false)]
-        private void RequestInitialSpectateServerRpc(ServerRpcParams rpcParams = default)
-        {
-            SpectatePlayerByOffset(+1);
-            //var aliveKeys = ((NetworkGameManager)NetworkManager.Singleton).players
-            //    .Where(p => p.Value != null && p.Value.GetComponentInChildren<PlayerController>() != null)
-            //    .Select(p => p.Key)
-            //    .OrderBy(k => k)
-            //    .ToList();
-
-            //if (aliveKeys.Count == 0) return;
-
-            //ulong clientId = rpcParams.Receive.SenderClientId;
-            //var spectator = ((NetworkGameManager)NetworkManager.Singleton).spectators[clientId];
-            //var specCtrl = spectator.GetComponentInChildren<SpectatorController>();
-
-            //specCtrl.currentPlayerSpectedId.Value = aliveKeys[0];
-        }
+        private void RequestInitialSpectateServerRpc() => SpectatePlayerByOffset(+1);
 
         private void SetupPlayerInputs()
         {
             if (playerInput == null)
             {
                 playerInput = new PlayerInput();
-                playerInput.Actions.PrimarySpell.performed += playerInput => SpectatePlayerByOffsetServerRpc(+1);
-                playerInput.Actions.SpecialSpell.performed += playerInput => SpectatePlayerByOffsetServerRpc(-1);
-                playerInput.Settings.Menu.performed += playerInput => TogglePauseMenu();
-                playerInput.Actions.AnalogicAim.performed += playerInput => analogicAim = playerInput.ReadValue<Vector2>();
-                playerInput.Actions.MouseAim.performed += playerInput => mouseAim = playerInput.ReadValue<Vector2>();
+                playerInput.Actions.PrimarySpell.performed += _ => SpectatePlayerByOffsetServerRpc(+1);
+                playerInput.Actions.SpecialSpell.performed += _ => SpectatePlayerByOffsetServerRpc(-1);
+                playerInput.Settings.Menu.performed += _ => TogglePauseMenu();
             }
             playerInput.Enable();
         }
 
         [ServerRpc]
-        private void SpectatePlayerByOffsetServerRpc(int offset)
-        {
-            SpectatePlayerByOffset(offset);
-        }
+        private void SpectatePlayerByOffsetServerRpc(int offset) => SpectatePlayerByOffset(offset);
 
         private void SpectatePlayerByOffset(int offset)
         {
-            var aliveKeys = ((NetworkGameManager)NetworkManager.Singleton).players
-                .Where(p => p.Value != null && p.Value.GetComponentInChildren<PlayerController>() != null && p.Value.GetComponentInChildren<BaseHealth>().health.Value > 0)
+            List<ulong> aliveKeys = ((NetworkGameManager)NetworkManager.Singleton).players
+                .Where(IsAlive)
                 .Select(p => p.Key)
                 .OrderBy(k => k)
                 .ToList();
@@ -111,7 +103,6 @@ namespace TW
             if (aliveKeys.Count == 0) return;
 
             int currentIndex = aliveKeys.IndexOf(currentPlayerSpectedId.Value);
-
             if (currentIndex == -1)
             {
                 currentPlayerSpectedId.Value = aliveKeys[0];
@@ -122,60 +113,26 @@ namespace TW
             currentPlayerSpectedId.Value = aliveKeys[nextIndex];
         }
 
+        private static bool IsAlive(KeyValuePair<ulong, NetworkObject> player)
+        {
+            if (player.Value == null) return false;
+            if (player.Value.GetComponentInChildren<PlayerController>() == null) return false;
+
+            BaseHealth health = player.Value.GetComponentInChildren<BaseHealth>();
+            return health != null && health.Health > 0;
+        }
+
         private void TogglePauseMenu()
         {
-            spectatorUI.TogglePauseMenu();
+            if (spectatorUI != null) spectatorUI.TogglePauseMenu();
         }
 
-        private void OnDisable()
-        {
-            DisableInput();
-            if (DialogueMenu.instance != null)
-            {
-                DialogueMenu.instance.OnDialogStarted -= DisableInput;
-                DialogueMenu.instance.OnDialogEnded -= SetupPlayerInputs;
-            }
-        }
-
-        private void DisableInput()
-        {
-            Debug.Log("DisableInput");
-            if (playerInput != null) playerInput.Disable();
-        }
-
-        public void Awake()
-        {
-            spectatorCamera = GetComponent<PlayerCamera>();
-            spectatorUI = GetComponentInParent<BaseUI>();
-        }
-
-        bool usingAnalogic = false;
-        bool usingMouse = true;
+        private void DisableInput() => playerInput?.Disable();
 
         private void LateUpdate()
         {
-            if (playerInput == null) return;
-
-            if (playerToSpectateTransform != null)
-            {
-                transform.position = playerToSpectateTransform.position;
-            }
-
-            float analogAmout = Mathf.Clamp01(Mathf.Abs(analogicAim.x) + Mathf.Abs(analogicAim.y));
-            if (analogAmout > 0 && !usingAnalogic)
-            {
-                usingAnalogic = true;
-                usingMouse = false;
-            }
-            else if (mouseAim != lastMouseAim)
-            {
-                usingAnalogic = false;
-                usingMouse = true;
-            }
-
-            lastMouseAim = mouseAim;
-
-            // spectatorCamera.MoveCamera(mouseAim);
+            if (playerToSpectateTransform == null) return;
+            transform.position = playerToSpectateTransform.position;
         }
 
         public void Die()

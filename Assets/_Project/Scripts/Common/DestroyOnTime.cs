@@ -1,4 +1,3 @@
-using System;
 using System.Collections;
 using UnityEngine;
 
@@ -14,28 +13,33 @@ namespace TW
 
         public PoolObject poolObject;
 
-        private Coroutine DestroyCoroutine;
+        private Coroutine destroyCoroutine;
 
         private void OnEnable()
         {
-            if(poolObject == null)
+            if (poolObject == null)
             {
-                Destroy(objectToDestroy == null ? gameObject : objectToDestroy, timer);
+                Destroy(objectToDestroy == null ? gameObject : (Object)objectToDestroy, timer);
                 return;
             }
-            DestroyCoroutine = StartCoroutine(AddToPoolOnTime());
-        }
 
-        IEnumerator AddToPoolOnTime()
-        {
-            yield return new WaitForSeconds(timer);
-            poolObject.ReturnToPool();
+            destroyCoroutine = StartCoroutine(AddToPoolOnTime());
         }
 
         private void OnDisable()
         {
-            if (DestroyCoroutine != null)
-                DestroyCoroutine = null;
+            if (destroyCoroutine == null) return;
+
+            StopCoroutine(destroyCoroutine);
+            destroyCoroutine = null;
+        }
+
+        private IEnumerator AddToPoolOnTime()
+        {
+            yield return new WaitForSeconds(timer);
+
+            destroyCoroutine = null;
+            poolObject.ReturnToPool();
         }
     }
 }

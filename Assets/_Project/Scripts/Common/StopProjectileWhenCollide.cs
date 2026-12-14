@@ -1,14 +1,12 @@
-using Steamworks;
 using UnityEngine;
 
 namespace TW
 {
     public class StopProjectileWhenCollide : MonoBehaviour
     {
-        Projectile projectile;
-        private bool stopExecution;
         public Transform origin;
         public LayerMask ignoreLayer;
+
         [SerializeField]
         public float delayToStop = 0.01f;
 
@@ -18,12 +16,21 @@ namespace TW
         [SerializeField]
         Vector3 extentDetection;
 
+        private Projectile projectile;
+        private bool stopExecution;
+
         private float cachedProjectileSpeed;
         private float cachedProjectileGravity;
 
+        private static int hitboxLayer = -1;
+        private static int groundLayer;
+        private static int bossGroundLayer;
+
         void OnEnable()
         {
-            if(projectile == null)
+            CacheLayers();
+
+            if (projectile == null)
             {
                 projectile = GetComponent<Projectile>();
                 cachedProjectileSpeed = projectile.Speed;
@@ -31,76 +38,65 @@ namespace TW
             }
             else
             {
+                // Pooled objects come back stopped; restore what the prefab shipped with.
                 projectile.Speed = cachedProjectileSpeed;
                 projectile.Gravity = cachedProjectileGravity;
                 projectile.enabled = true;
             }
 
-            DealDamageWhenTriggerEnter damageWhenTriggerEnter = GetComponent<DealDamageWhenTriggerEnter>();
-
-            if (damageWhenTriggerEnter != null)
-                if (damageWhenTriggerEnter.CharacterBaseHealth != null)
-                    origin = damageWhenTriggerEnter.CharacterBaseHealth.transform.root;
-
+            ResolveOrigin();
             stopExecution = false;
+        }
 
+        private static void CacheLayers()
+        {
+            if (hitboxLayer != -1) return;
+
+            hitboxLayer = LayerMask.NameToLayer("Hitbox");
+            groundLayer = LayerMask.NameToLayer("Ground");
+            bossGroundLayer = LayerMask.NameToLayer("BossGround");
+        }
+
+        private void ResolveOrigin()
+        {
+            if (origin != null) return;
+
+            var damageWhenTriggerEnter = GetComponent<DealDamageWhenTriggerEnter>();
+            if (damageWhenTriggerEnter?.CharacterBaseHealth == null) return;
+
+            origin = damageWhenTriggerEnter.CharacterBaseHealth.transform.root;
         }
 
         private void FixedUpdate()
         {
             if (projectile == null || stopExecution) return;
-            if (origin == null)
-            {
-                DealDamageWhenTriggerEnter damageWhenTriggerEnter = GetComponent<DealDamageWhenTriggerEnter>();
-                if (damageWhenTriggerEnter != null)
-                    if (damageWhenTriggerEnter.CharacterBaseHealth != null)
-                        origin = damageWhenTriggerEnter.CharacterBaseHealth.transform.root;
-            }
+
+            ResolveOrigin();
 
             Vector3 worldCenter = transform.position + transform.rotation * centerDetection;
-
             Collider[] overlaps = Physics.OverlapBox(
-                worldCenter,
-                extentDetection / 2,
-                transform.rotation,
-                ignoreLayer
-            );
+                worldCenter, extentDetection / 2, transform.rotation, ignoreLayer);
 
             Transform hitboxTransform = null;
             Transform scenarioTransform = null;
 
-            foreach (var other in overlaps)
+            foreach (Collider other in overlaps)
             {
                 if (other.transform.root == origin) continue;
 
-                if (other.gameObject.layer == LayerMask.NameToLayer("Hitbox"))
-                    hitboxTransform = other.transform;
-                else if (other.gameObject.layer == LayerMask.NameToLayer("Ground") || other.gameObject.layer == LayerMask.NameToLayer("BossGround"))
-                    scenarioTransform = other.transform;
+                int layer = other.gameObject.layer;
+                if (layer == hitboxLayer) hitboxTransform = other.transform;
+                else if (layer == groundLayer || layer == bossGroundLayer) scenarioTransform = other.transform;
             }
 
-            if (hitboxTransform != null || scenarioTransform != null)
-            {
-                if (hitboxTransform != null)
-                    transform.parent = hitboxTransform;
-                else if (scenarioTransform != null)
-                    transform.parent = scenarioTransform;
+            Transform anchor = hitboxTransform != null ? hitboxTransform : scenarioTransform;
+            if (anchor == null) return;
 
-                if (delayToStop >= 0)
-                    Invoke(nameof(StopProjectile), delayToStop);
-                else
-                    StopProjectile();
+            transform.parent = anchor;
+            stopExecution = true;
 
-                stopExecution = true;
-            }
-        }
-
-        void OnDrawGizmos()
-        {
-            Gizmos.color = Color.red;
-            Vector3 worldCenter = transform.position + transform.rotation * centerDetection;
-            Gizmos.matrix = Matrix4x4.TRS(worldCenter, transform.rotation, Vector3.one);
-            Gizmos.DrawWireCube(Vector3.zero, extentDetection); // full size
+            if (delayToStop >= 0) Invoke(nameof(StopProjectile), delayToStop);
+            else StopProjectile();
         }
 
         private void StopProjectile()
@@ -108,6 +104,14 @@ namespace TW
             projectile.Speed = 0;
             projectile.Gravity = 0;
             projectile.enabled = false;
+        }
+
+        void OnDrawGizmos()
+        {
+            Gizmos.color = Color.red;
+            Vector3 worldCenter = transform.position + transform.rotation * centerDetection;
+            Gizmos.matrix = Matrix4x4.TRS(worldCenter, transform.rotation, Vector3.one);
+            Gizmos.DrawWireCube(Vector3.zero, extentDetection);
         }
     }
 }

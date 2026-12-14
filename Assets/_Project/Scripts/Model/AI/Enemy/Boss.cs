@@ -6,13 +6,14 @@ namespace TW
 {
     public class Boss : BaseAI
     {
-        [SerializeField]
+        private const float RetargetInterval = 3f;
+
         public List<Transform> weaponsTransform;
 
         public override void Init()
         {
             base.Init();
-            SwitchState(States.enemyRoamingState);
+            SwitchState(StateSet.Get<EnemyRoamingState>());
         }
 
         private void Start()
@@ -22,30 +23,33 @@ namespace TW
 
         public override void SwitchState(IAIState newState)
         {
-            base.SwitchState(newState);
+            if (AreAllWeaponsAreDisabled() && newState is not UnarmedState)
+            {
+                base.SwitchState(StateSet.Get<UnarmedState>());
+                return;
+            }
 
-            if (AreAllWeaponsAreDisabled() && currentState != States.unarmedState)
-                SwitchState(States.unarmedState);
+            base.SwitchState(newState);
         }
 
         private IEnumerator DrawPlayerToAttack()
         {
+            var wait = new WaitForSeconds(RetargetInterval);
+
             while (true)
             {
-                yield return new WaitForSeconds(3f);
+                yield return wait;
 
-                var bestTarget = GetBestTarget();
-                if (bestTarget != null)
-                    currentPlayerInsight = bestTarget;
+                PlayerController bestTarget = GetBestTarget();
+                if (bestTarget != null) currentPlayerInsight = bestTarget;
             }
         }
 
         public bool AreAllWeaponsAreDisabled()
         {
-            foreach (var item in weaponsTransform)
+            foreach (Transform weapon in weaponsTransform)
             {
-                if (item.gameObject.activeSelf)
-                    return false;
+                if (weapon != null && weapon.gameObject.activeSelf) return false;
             }
 
             return true;

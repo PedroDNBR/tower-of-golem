@@ -6,8 +6,12 @@ namespace TW
 {
     public class AnimatorController : NetworkBehaviour
     {
-        protected Animator animator;
+        private static readonly int IsBusyHash = Animator.StringToHash(Constants.isBusyString);
+        private static readonly int HorizontalHash = Animator.StringToHash(Constants.horizontalString);
+        private static readonly int VerticalHash = Animator.StringToHash(Constants.verticalString);
+        private static readonly int RotatingHash = Animator.StringToHash(Constants.rotatingString);
 
+        protected Animator animator;
         protected NavMeshAgent agent;
 
         [HideInInspector]
@@ -16,13 +20,9 @@ namespace TW
         public bool isBusy;
 
         public NavMeshAgent Agent { set => agent = value; }
-
         public Animator Animator { get => animator; }
 
-        private void OnEnable()
-        {
-            animator = GetComponent<Animator>();
-        }
+        private void OnEnable() => animator = GetComponent<Animator>();
 
         public void Init()
         {
@@ -33,6 +33,7 @@ namespace TW
         private void Update()
         {
             if (!IsServer || animator == null) return;
+
             isBusy = GetIsBusyBool();
             animator.applyRootMotion = isBusy;
         }
@@ -40,34 +41,35 @@ namespace TW
         public void SetMovementValue(float horizontal, float vertical)
         {
             if (!IsServer) return;
-            animator.SetFloat("horizontal", horizontal);
-            animator.SetFloat("vertical", vertical);
+
+            animator.SetFloat(HorizontalHash, horizontal);
+            animator.SetFloat(VerticalHash, vertical);
         }
 
         public void SetRotationValue(float rotation)
         {
             if (!IsServer) return;
-            animator.SetFloat("rotating", rotation);
+            animator.SetFloat(RotatingHash, rotation);
         }
 
-        public bool GetIsBusyBool() => animator.GetBool(Constants.isBusyString);
+        public bool GetIsBusyBool() => animator.GetBool(IsBusyHash);
 
         public void PlayTargetAnimation(string animationName) => animator.CrossFade(animationName, 0);
 
         public void PlayTargetAnimation(string animationName, bool isBusy)
         {
-            animator.SetBool(Constants.isBusyString, isBusy);
+            animator.SetBool(IsBusyHash, isBusy);
             animator.CrossFade(animationName, 0);
         }
 
-        public void CanRotate(int canRotate) => this.canRotate = canRotate == 1 ? true : false;
+        /// <summary>Animation event; 1 enables rotation, 0 locks it.</summary>
+        public void CanRotate(int canRotate) => this.canRotate = canRotate == 1;
 
         public bool GetCanRotate() => canRotate;
 
         public void OnAnimatorMove()
         {
-            if(isBusy)
-                agent.nextPosition += animator.deltaPosition;
+            if (isBusy && agent != null) agent.nextPosition += animator.deltaPosition;
         }
     }
 }

@@ -3,18 +3,22 @@ using UnityEngine;
 
 namespace TW
 {
+    [RequireComponent(typeof(MeshFilter))]
     public class Liquid : MonoBehaviour
     {
-        Vector3 waveSource1 = new Vector3(2f, 0f, 2f);
+        private static readonly Vector3 WaveSource = new Vector3(2f, 0f, 2f);
+        private const string EdgeBlendKeyword = "WATER_EDGEBLEND_ON";
+
         public float waveFrequency = 0.53f;
         public float waveHeight = 0.48f;
         public float waveLength = 0.71f;
         public bool edgeBlend = true;
         public bool forceFlatShading = true;
 
-        Mesh mesh;
-
         private Camera cam;
+        private Mesh mesh;
+        private MeshFilter meshFilter;
+        private Vector3[] vertices;
 
         public Camera PlayerCamera
         {
@@ -26,33 +30,27 @@ namespace TW
             }
         }
 
-        Vector3[] verticies;
-
-        private void OnValidate()
-        {
-            StartLiquidSimulation();
-        }
+        private void OnValidate() => StartLiquidSimulation();
 
         private void Start()
         {
             Invoke(nameof(FindPlayerCamera), 0.5f);
-
             StartLiquidSimulation();
         }
 
         private void Update()
         {
             CalculateWave();
-            setEdgeBlend();
+            SetEdgeBlend();
         }
 
         private void StartLiquidSimulation()
         {
-            StartLowPolyLiquid();
-            CalculateWave();
-            setEdgeBlend();
-        }
+            if (!TryBuildMesh()) return;
 
+            CalculateWave();
+            SetEdgeBlend();
+        }
 
         private void FindPlayerCamera()
         {
@@ -60,67 +58,72 @@ namespace TW
             PlayerCamera = camerasAvailable.Find(x => x.enabled);
         }
 
-        private void StartLowPolyLiquid()
+        /// <summary>Splits shared vertices so each triangle can be shaded flat.</summary>
+        private bool TryBuildMesh()
         {
-            if (cam != null)
-                cam.depthTextureMode |= DepthTextureMode.Depth;
-            MeshFilter meshFilter = GetComponent<MeshFilter>();
-            MakeMesh(meshFilter);
-        }
+            if (meshFilter == null) meshFilter = GetComponent<MeshFilter>();
+            if (meshFilter == null || meshFilter.sharedMesh == null) return false;
 
-        MeshFilter MakeMesh(MeshFilter mf)
-        {
-            mesh = mf.sharedMesh;
+            if (cam != null) cam.depthTextureMode |= DepthTextureMode.Depth;
+
+            mesh = meshFilter.sharedMesh;
+
             Vector3[] oldVertices = mesh.vertices;
             int[] triangles = mesh.triangles;
-            Vector3[] newVerticies = new Vector3[triangles.Length];
+            Vector3[] newVertices = new Vector3[triangles.Length];
+
             for (int i = 0; i < triangles.Length; i++)
             {
-                newVerticies[i] = oldVertices[triangles[i]];
+                newVertices[i] = oldVertices[triangles[i]];
                 triangles[i] = i;
             }
-            mesh.vertices = newVerticies;
+
+            mesh.vertices = newVertices;
             mesh.triangles = triangles;
             mesh.RecalculateBounds();
             mesh.RecalculateNormals();
-            verticies = mesh.vertices;
-            return mf;
+            mesh.MarkDynamic();
+
+            vertices = mesh.vertices;
+            return true;
         }
 
-        void setEdgeBlend()
+        private void SetEdgeBlend()
         {
-            if(!SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.Depth))
-                edgeBlend = false;
+            if (!SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.Depth)) edgeBlend = false;
 
             if (edgeBlend)
             {
-                Shader.EnableKeyword("WATER_EDGEBLEND_ON");
-                if (cam != null && cam)
-                    cam.depthTextureMode |= DepthTextureMode.Depth;
+                Shader.EnableKeyword(EdgeBlendKeyword);
+                if (cam != null) cam.depthTextureMode |= DepthTextureMode.Depth;
             }
             else
             {
-                Shader.DisableKeyword("WATER_EDGEBLEND_ON");
+                Shader.DisableKeyword(EdgeBlendKeyword);
             }
+
             Shader.EnableKeyword("_EMISSION");
         }
 
-        void CalculateWave()
+        private void CalculateWave()
         {
-            for (int i = 0; i < verticies.Length; i++) {
-                Vector3 v = verticies [i];
+            if (mesh == null || vertices == null) return;
+
+            float phase = Time.time * Mathf.PI * 2.0f * waveFrequency;
+
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                Vector3 v = vertices[i];
                 v.y = 0.0f;
-                float dist = Vector3.Distance (v, waveSource1);
-                dist = (dist % waveLength) / waveLength;
-                v.y = waveHeight * Mathf.Sin (Time.time * Mathf.PI * 2.0f * waveFrequency
-                + (Mathf.PI * 2.0f * dist));
-                verticies [i] = v;
+
+                float dist = (Vector3.Distance(v, WaveSource) % waveLength) / waveLength;
+                v.y = waveHeight * Mathf.Sin(phase + Mathf.PI * 2.0f * dist);
+
+                vertices[i] = v;
             }
-            mesh.vertices = verticies;
-            mesh.RecalculateNormals (); 
-            mesh.MarkDynamic ();
-    
-            GetComponent<MeshFilter> ().mesh = mesh;
+
+            mesh.vertices = vertices;
+            mesh.RecalculateNormals();
         }
     }
 }

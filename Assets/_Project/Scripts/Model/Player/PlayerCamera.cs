@@ -5,6 +5,11 @@ namespace TW
 {
     public class PlayerCamera : MonoBehaviour
     {
+        private const float OcclusionRayDistance = 999f;
+        private const float CameraFollowSpeed = 10f;
+        private const float CameraMinHeight = 0.5f;
+        private const float CameraMaxHeight = 40f;
+
         [SerializeField] private float cameraHeight = 8.9f;
         [SerializeField] private float cameraDistance = -18.9f;
         [SerializeField] public Transform cameraPivot;
@@ -13,154 +18,98 @@ namespace TW
         [SerializeField] private Vector3 cameraRotation;
 
         [SerializeField] private Camera playerCamera;
+
         public Camera PlayerCameraObj { get => playerCamera; set => playerCamera = value; }
 
         public Vector3 OverrideCameraPosition;
 
         public bool isRoundScenario = true;
 
+        private readonly List<ChangeMaterialWhenObjectIsBehind> transparentItems = new();
+        private readonly List<ChangeMaterialWhenObjectIsBehind> stillOccluding = new();
+
         private void Start()
         {
-            if (cameraTransform == null && cameraPivot == null)
-                return;
+            if (cameraTransform == null || cameraPivot == null) return;
 
             cameraHolder.eulerAngles = cameraRotation;
-            Vector3 newCameraPosition = new Vector3(transform.position.x, transform.position.y + cameraHeight, transform.position.z);
-            cameraPivot.position = newCameraPosition;
-            cameraHolder.position = new Vector3(cameraHolder.position.x, cameraHolder.position.y, cameraHolder.position.z + cameraDistance);
+            cameraPivot.position = GetPivotTargetPosition();
+            cameraHolder.position += new Vector3(0, 0, cameraDistance);
         }
-
-        private bool locked = false;
-        private float lastLockedX = 0;
 
         private void LateUpdate()
         {
-            if (cameraTransform == null)
-                return;
+            if (cameraTransform == null) return;
 
-            //Vector3 newCameraPosition;
-            //if (OverrideCameraPosition == Vector3.zero)
-            //    newCameraPosition = new Vector3(transform.position.x, transform.position.y + cameraHeight, transform.position.z + cameraDistance);
-            //else
-            //    newCameraPosition = OverrideCameraPosition;
+            if (isRoundScenario) FaceArenaCenter();
 
-            Vector3 newCameraPosition = new Vector3(transform.position.x, transform.position.y + cameraHeight, transform.position.z);
+            cameraPivot.position = Vector3.Lerp(
+                cameraPivot.position, GetPivotTargetPosition(), Time.deltaTime * CameraFollowSpeed);
 
-            if(isRoundScenario)
-            {
-                 Vector3 direction = Vector3.zero - transform.position;
-
-                cameraPivot.eulerAngles = new Vector3(
-                    cameraPivot.eulerAngles.x, 
-                    Quaternion.LookRotation(direction).eulerAngles.y, 
-                    cameraPivot.eulerAngles.z
-                );
-            }
-
-            cameraPivot.position = Vector3.Lerp(cameraPivot.position, newCameraPosition, Time.deltaTime * 10);
-
-            if (LevelManager.instance != null)
-            {
-                Vector3 clampPosition = cameraHolder.position;
-                clampPosition.x = Mathf.Clamp(clampPosition.x, LevelManager.instance.cameraClamp.x, LevelManager.instance.cameraClamp.y);
-                clampPosition.y = Mathf.Clamp(clampPosition.y, 0.5f, 40);
-
-                cameraHolder.position = clampPosition;
-            }
+            ClampToLevelBounds();
         }
 
-        //public void MoveCamera(Vector2 mousePosition)
-        //{
-        //    Vector3 newCameraPosition = new Vector3(transform.position.x, transform.position.y + cameraHeight, transform.position.z);
-        //    cameraPivot.position = Vector3.Lerp(cameraPivot.position, newCameraPosition, Time.deltaTime * 10);
-        //    Vector3 direction = Vector3.zero - transform.position;
-        //    cameraPivot.eulerAngles = new Vector3(cameraPivot.eulerAngles.x, Quaternion.LookRotation(direction).eulerAngles.y, cameraPivot.eulerAngles.z);
-        //    float screenWidth = Screen.width;
-        //    float screenHeight = Screen.height;
+        private Vector3 GetPivotTargetPosition() =>
+            new Vector3(transform.position.x, transform.position.y + cameraHeight, transform.position.z);
 
-        //    Vector2 center = new Vector2(screenWidth / 2f, screenHeight / 2f);
-        //    Vector2 normalized = (mousePosition - center);
-        //    normalized.x /= screenWidth / 2f;
-        //    normalized.y /= screenHeight / 2f;
-
-        //    float ellipseEquation = Mathf.Pow(normalized.x / radiusX, 2) + Mathf.Pow(normalized.y / radiusY, 2);
-        //    bool wantsToMove = ellipseEquation > 1f;
-
-        //    if (wantsToMove)
-        //    {
-        //        // Checa se o player está fora da zona segura (em world space)
-        //        Vector3 cameraPos = cameraHolder.localPosition;
-
-        //        Vector3 moveDirection = new Vector3(normalized.x, 0f, normalized.y).normalized;
-        //        float t = Mathf.Clamp01((ellipseEquation - 1f) * 0.5f);
-        //        float speed = Mathf.SmoothStep(0f, maxSpeed, t);
-        //        Vector3 velocity = moveDirection * speed;
-        //        Vector3 newPosition = cameraPos + velocity * Time.deltaTime;
-        //        Vector3 lerpPosition = Vector3.Lerp(cameraPos, newPosition, Time.deltaTime * acceleration);
-        //        lerpPosition.x = Mathf.Clamp(lerpPosition.x, cameraXPositionClamp.x, cameraXPositionClamp.y);
-        //        lerpPosition.z = Mathf.Clamp(lerpPosition.z, cameraZPositionClamp.x, cameraZPositionClamp.y);
-        //        cameraHolder.localPosition = lerpPosition;
-        //        timer = maxTimer;
-        //    }
-        //    else
-        //    {
-        //        timer -= Time.deltaTime;
-
-        //        if(timer <= 0)
-        //        {
-        //            Vector3 cameraPos = cameraHolder.localPosition;
-        //            Vector3 lerpPosition = Vector3.Lerp(cameraPos, Vector3.zero, Time.deltaTime * acceleration * .004f);
-        //            cameraHolder.localPosition = lerpPosition;
-        //        }
-        //    }
-        //    if (LevelManager.instance != null)
-        //    {
-        //        Vector3 clampPosition = cameraHolder.position;
-        //        clampPosition.x = Mathf.Clamp(clampPosition.x, LevelManager.instance.cameraClamp.x, LevelManager.instance.cameraClamp.y);
-        //        clampPosition.y = Mathf.Clamp(clampPosition.y, 0.5f, 40);
-
-        //        cameraHolder.position = clampPosition;
-        //    }
-        //}
-
-        public void ResetCamera()
+        private void FaceArenaCenter()
         {
-            cameraHolder.localPosition = Vector3.zero;
+            Vector3 direction = Vector3.zero - transform.position;
+            if (direction == Vector3.zero) return;
+
+            cameraPivot.eulerAngles = new Vector3(
+                cameraPivot.eulerAngles.x,
+                Quaternion.LookRotation(direction).eulerAngles.y,
+                cameraPivot.eulerAngles.z
+            );
         }
 
+        private void ClampToLevelBounds()
+        {
+            if (LevelManager.instance == null) return;
 
-        private List<ChangeMaterialWhenObjectIsBehind> castedItems = new List<ChangeMaterialWhenObjectIsBehind>();
-        
+            Vector3 clampPosition = cameraHolder.position;
+            clampPosition.x = Mathf.Clamp(
+                clampPosition.x, LevelManager.instance.cameraClamp.x, LevelManager.instance.cameraClamp.y);
+            clampPosition.y = Mathf.Clamp(clampPosition.y, CameraMinHeight, CameraMaxHeight);
+
+            cameraHolder.position = clampPosition;
+        }
+
+        public void ResetCamera() => cameraHolder.localPosition = Vector3.zero;
+
+        /// <summary>Fades anything sitting between the camera and the player, and restores whatever moved out of the way.</summary>
         public void SetMaterialToTransparentWhenInFrontOfPlayer()
         {
-            Vector3 direction = (transform.position - playerCamera.transform.position).normalized;
-            Ray ray = new Ray(playerCamera.transform.position, direction);
-            RaycastHit hit;
+            Vector3 toPlayer = transform.position - playerCamera.transform.position;
+            RaycastHit[] hits = Physics.RaycastAll(
+                playerCamera.transform.position, toPlayer.normalized, OcclusionRayDistance);
 
-            Debug.DrawRay(ray.origin, ray.direction * 999, Color.red);
-
-            if (Physics.Raycast(ray, out hit, 999))
+            stillOccluding.Clear();
+            for (int i = 0; i < hits.Length; i++)
             {
-                ChangeMaterialWhenObjectIsBehind changeMat = hit.collider.GetComponent<ChangeMaterialWhenObjectIsBehind>();
-                if(changeMat != null)
+                var changeMat = hits[i].collider.GetComponent<ChangeMaterialWhenObjectIsBehind>();
+                if (changeMat == null) continue;
+
+                stillOccluding.Add(changeMat);
+                if (transparentItems.Contains(changeMat)) continue;
+
+                changeMat.ChangeToTransparentMaterial();
+                changeMat.gameObject.layer = LayerMask.NameToLayer("Default");
+                transparentItems.Add(changeMat);
+            }
+
+            for (int i = transparentItems.Count - 1; i >= 0; i--)
+            {
+                ChangeMaterialWhenObjectIsBehind item = transparentItems[i];
+                if (item != null && stillOccluding.Contains(item)) continue;
+
+                if (item != null)
                 {
-                    if (!castedItems.Contains(changeMat))
-                    {
-                        changeMat.ChangeToTransparentMaterial();
-                        hit.transform.gameObject.layer = LayerMask.NameToLayer("Default");
-                        castedItems.Add(changeMat);
-                    }
+                    item.ChangeToNormalMaterial();
+                    item.gameObject.layer = LayerMask.NameToLayer("Ground");
                 }
-                else
-                {
-                    var cachedCastedItems = new List<ChangeMaterialWhenObjectIsBehind>(castedItems);
-                    foreach (var item in cachedCastedItems)
-                    {
-                        item.ChangeToNormalMaterial();
-                        item.gameObject.layer = LayerMask.NameToLayer("Ground");
-                        castedItems.Remove(item);
-                    }
-                }
+                transparentItems.RemoveAt(i);
             }
         }
     }

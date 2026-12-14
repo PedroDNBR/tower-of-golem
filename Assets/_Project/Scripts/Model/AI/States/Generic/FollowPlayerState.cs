@@ -13,41 +13,52 @@ namespace TW
         {
             if (baseAI.currentPlayerInsight == null)
             {
-                baseAI.SwitchState(States.enemyRoamingState);
+                baseAI.SwitchState(baseAI.StateSet.Get<EnemyRoamingState>());
                 return;
             }
-
-            float dist = Vector3.Distance(baseAI.transform.position, baseAI.currentPlayerInsight.transform.position);
 
             if (!baseAI.enemyController.AnimatorController.GetIsBusyBool())
             {
                 if (!baseAI.actionFlag)
                 {
-                    Vector3 dir = baseAI.currentPlayerInsight.transform.position - baseAI.transform.position;
-                    dir.y = 0;
-                    dir.Normalize();
-
-                    float angle = Vector2.Angle(baseAI.transform.forward, dir);
-                    baseAI.currentSnapshot = baseAI.GetAction(dist, angle);
-                    
-                    if (baseAI.currentSnapshot != null)
+                    if (TryPickAction(baseAI))
                     {
-                        baseAI.SwitchState(States.attackPlayerState);
+                        baseAI.SwitchState(baseAI.StateSet.Get<AttackPlayerState>());
                         return;
                     }
-
                 }
-                if (baseAI.actionFlag && baseAI.recoveryTimer > 0)
+                else
                 {
-                    baseAI.recoveryTimer -= Time.deltaTime;
-                    if (baseAI.recoveryTimer <= 0)
-                    {
-                        baseAI.actionFlag = false;
-                    }
+                    TickRecovery(baseAI);
                 }
             }
+
             baseAI.agent.SetDestination(baseAI.currentPlayerInsight.transform.position);
             baseAI.HandleRotation();
+        }
+
+        protected static bool TryPickAction(BaseAI baseAI)
+        {
+            Vector3 dir = baseAI.currentPlayerInsight.transform.position - baseAI.transform.position;
+            dir.y = 0;
+            dir.Normalize();
+
+            float distance = Vector3.Distance(baseAI.transform.position, baseAI.currentPlayerInsight.transform.position);
+            float angle = Vector2.Angle(baseAI.transform.forward, dir);
+
+            baseAI.currentSnapshot = baseAI.GetAction(distance, angle);
+            return baseAI.currentSnapshot != null;
+        }
+
+        protected static bool TickRecovery(BaseAI baseAI)
+        {
+            if (baseAI.recoveryTimer <= 0) return false;
+
+            baseAI.recoveryTimer -= Time.deltaTime;
+            if (baseAI.recoveryTimer > 0) return false;
+
+            baseAI.actionFlag = false;
+            return true;
         }
 
         public virtual void Exit(BaseAI baseAI) { }

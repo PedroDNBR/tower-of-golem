@@ -7,6 +7,8 @@ namespace TW
 {
     public class PlayerUI : BaseUI
     {
+        private const float BossUIRetryDelay = .1f;
+
         [Header("Player Stats")]
         [SerializeField]
         private Slider healthSlider;
@@ -28,92 +30,69 @@ namespace TW
         private Transform deathScreen;
 
         public Transform BossHUD { get => bossHUD; }
-
         public TextMeshProUGUI BossNameText { get => bossNameText; }
-
         public Slider BossHealthSlider { get => bossHealthSlider; }
 
         public PlayerController playerController;
 
+        /// <summary>The boss lives in the arena scene or the dedicated bossfight scene, whichever is loaded.</summary>
+        private EnemyController CurrentBoss =>
+            BossFightController.Instance != null
+                ? BossFightController.Instance.boss
+                : BossArea.instance != null ? BossArea.instance.boss : null;
+
         protected override void Start()
         {
             base.Start();
-            playerController.PlayerHealth.onDeath += () => deathScreen.gameObject.SetActive(true);
+            playerController.PlayerHealth.onDeath += ShowDeathScreen;
         }
 
-        public void HealthValueToSliderValue(float current, float max)
-        {
+        private void ShowDeathScreen() => deathScreen.gameObject.SetActive(true);
+
+        public void HealthValueToSliderValue(float current, float max) =>
             UIUtils.ConvertToSliderValue(healthSlider, current, max);
-        }
 
-        public void StaminaTimeToSliderValue(float current, float max)
-        {
+        public void StaminaTimeToSliderValue(float current, float max) =>
             UIUtils.ConvertToSliderValue(staminaSlider, current, max);
-        }
 
         public void SetBossUIInPlayerVisible(bool isVisible)
         {
             if (!GetComponent<NetworkObject>().IsLocalPlayer) return;
-            if(BossFightController.Instance != null)
-            {
-                if (playerController == null || BossFightController.Instance == null || BossFightController.Instance.boss == null) return;
-                BossFightController.Instance.boss.EnemyUI.EnemyHealthSlider = playerController.PlayerUI.BossHealthSlider;
-                BossFightController.Instance.boss.EnemyUI.EnemyHUD = playerController.PlayerUI.BossHUD;
-                BossFightController.Instance.boss.EnemyUI.EnemyNameText = playerController.PlayerUI.BossNameText;
-                BossFightController.Instance.boss.EnemyUI.SetEnemyStats(ref BossFightController.Instance.boss);
-                if (isVisible)
-                {
-                    BossFightController.Instance.boss.SetHealthListener();
-                    BossFightController.Instance.boss.SetHealthValuesInSlider();
-                    BossFightController.Instance.boss.EnemyHealth.InvokeHealthUpdateCallback();
-                    EnableEnemyUI();
-                }
-                else
-                {
-                    BossFightController.Instance.boss.UnsetHealthListener();
-                    BossFightController.Instance.boss.EnemyUI.SetEnemyStatsVisible(false);
-                }
 
+            EnemyController boss = CurrentBoss;
+            if (playerController == null || boss == null) return;
+
+            boss.EnemyUI.EnemyHealthSlider = bossHealthSlider;
+            boss.EnemyUI.EnemyHUD = bossHUD;
+            boss.EnemyUI.EnemyNameText = bossNameText;
+            boss.EnemyUI.SetEnemyStats(boss);
+
+            if (!isVisible)
+            {
+                boss.UnsetHealthListener();
+                boss.EnemyUI.SetEnemyStatsVisible(false);
                 return;
             }
 
-            if (playerController == null || BossArea.instance == null || BossArea.instance.boss == null) return;
-            BossArea.instance.boss.EnemyUI.EnemyHealthSlider = playerController.PlayerUI.BossHealthSlider;
-            BossArea.instance.boss.EnemyUI.EnemyHUD = playerController.PlayerUI.BossHUD;
-            BossArea.instance.boss.EnemyUI.EnemyNameText = playerController.PlayerUI.BossNameText;
-            BossArea.instance.boss.EnemyUI.SetEnemyStats(ref BossArea.instance.boss);
-            if (isVisible)
-            {
-                BossArea.instance.boss.SetHealthListener();
-                BossArea.instance.boss.SetHealthValuesInSlider();
-                BossArea.instance.boss.EnemyHealth.InvokeHealthUpdateCallback();
-                EnableEnemyUI();
-            }
-            else
-            {
-                BossArea.instance.boss.UnsetHealthListener();
-                BossArea.instance.boss.EnemyUI.SetEnemyStatsVisible(false);
-            }
+            boss.SetHealthListener();
+            boss.SetHealthValuesInSlider();
+            boss.EnemyHealth.InvokeHealthUpdateCallback();
+            EnableEnemyUI();
         }
 
+        /// <summary>Health replicates a frame or two after the boss spawns; wait for it before showing the bar.</summary>
         private void EnableEnemyUI()
         {
-            if (BossFightController.Instance != null)
-            {
-                if (BossFightController.Instance.boss.EnemyHealth.health.Value <= 0)
-                    Invoke(nameof(EnableEnemyUI), .1f);
-                else
-                    BossFightController.Instance.boss.EnemyUI.SetEnemyStatsVisible(true);
+            EnemyController boss = CurrentBoss;
+            if (boss == null) return;
 
+            if (boss.EnemyHealth.Health <= 0)
+            {
+                Invoke(nameof(EnableEnemyUI), BossUIRetryDelay);
                 return;
             }
-            
 
-            if (BossArea.instance == null) return;
-            if (BossArea.instance.boss.EnemyHealth.health.Value <= 0)
-                Invoke(nameof(EnableEnemyUI), .1f);
-            else
-                BossArea.instance.boss.EnemyUI.SetEnemyStatsVisible(true);
+            boss.EnemyUI.SetEnemyStatsVisible(true);
         }
     }
 }

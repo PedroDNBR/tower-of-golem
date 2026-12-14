@@ -5,43 +5,46 @@ namespace TW
 {
     public class RunAwayFromPlayerState : IAIState
     {
-        Vector3 relativeOffset;
-        float cachedSpeed;
+        private const float FleeSpeedMultiplier = 2.5f;
+
+        private float cachedSpeed;
+        private bool spedUp;
 
         public void Enter(BaseAI baseAI)
         {
-            if(baseAI.currentPlayerInsight != null)
+            Vector3 fleeTarget;
+            if (baseAI.currentPlayerInsight != null)
             {
-                Vector3 direction = (baseAI.transform.position - baseAI.currentPlayerInsight.transform.position).normalized;
-                float randomDistance = Random.Range(8f, 12f);
-                Vector3 playerOppositeDireciton = direction * randomDistance;
-                relativeOffset = playerOppositeDireciton + baseAI.GetLocationAroundPosition(0, 3f);
+                Vector3 awayFromPlayer = (baseAI.transform.position - baseAI.currentPlayerInsight.transform.position).normalized;
+                fleeTarget = baseAI.transform.position
+                    + awayFromPlayer * Random.Range(8f, 12f)
+                    + baseAI.GetLocationAroundPosition(0, 3f);
             }
             else
             {
-                relativeOffset = baseAI.transform.position + baseAI.GetLocationAroundPosition(10f, 14f);
+                fleeTarget = baseAI.transform.position + baseAI.GetLocationAroundPosition(10f, 14f);
             }
-            if (NavMesh.SamplePosition(relativeOffset, out NavMeshHit hit, 2f, NavMesh.AllAreas))
+
+            if (!NavMesh.SamplePosition(fleeTarget, out NavMeshHit hit, 2f, NavMesh.AllAreas))
             {
-                baseAI.circlePos = hit.position;
-                baseAI.agent.SetDestination(hit.position);
-                cachedSpeed = baseAI.walkSpeed;
-                baseAI.walkSpeed *= 2.5f;
-                relativeOffset = hit.position;
+                Debug.LogWarning($"{baseAI.name}: no valid flee position found", baseAI);
+                return;
             }
-            else
-            {
-                // Handle cases where no valid position is found (e.g., fallback behavior)
-                Debug.LogWarning("No valid position found!");
-            }
+
+            baseAI.circlePos = hit.position;
+            baseAI.agent.SetDestination(hit.position);
+
+            cachedSpeed = baseAI.walkSpeed;
+            baseAI.walkSpeed *= FleeSpeedMultiplier;
+            spedUp = true;
         }
 
         public void Execute(BaseAI baseAI)
         {
-            float distToTarget = Vector3.Distance(baseAI.transform.position, baseAI.agent.destination);
-            if (distToTarget < baseAI.stoppingDistance + 0.5f)
+            if (Vector3.Distance(baseAI.transform.position, baseAI.agent.destination) < baseAI.stoppingDistance + 0.5f)
             {
-                baseAI.SwitchState(States.roamingState);
+                baseAI.SwitchState(baseAI.StateSet.Get<RoamingState>());
+                return;
             }
 
             baseAI.HandleRotation();
@@ -49,10 +52,11 @@ namespace TW
 
         public void Exit(BaseAI baseAI)
         {
-            relativeOffset = Vector3.zero;
             baseAI.currentPlayerInsight = null;
+
+            if (!spedUp) return;
             baseAI.walkSpeed = cachedSpeed;
+            spedUp = false;
         }
     }
 }
-

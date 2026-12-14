@@ -5,6 +5,8 @@ namespace TW
 {
     public class DealDamageWhenTriggerEnter : DealDamageWhenTrigger
     {
+        private const float DetectorDisableDelay = .1f;
+
         [SerializeField]
         protected bool destroyThisTriggerDetector = false;
 
@@ -14,31 +16,29 @@ namespace TW
         public override void OnEnable()
         {
             base.OnEnable();
-            for (int i = 0; i < triggerColliders.Count; i++)
-            {
-                triggerColliders[i].enabled = true;
-            }
+            SetTriggerColliders(true);
         }
 
         private void OnTriggerEnter(Collider other)
         {
-            if (HandleDamage(other))
-            {
-                if (destroyThisTriggerDetector)
-                {
-                    Invoke(nameof(DestroyThisTriggerDetector), .1f);
-                }
-                if (destroyWhenDamage) poolObject.ReturnToPool();
-            }
+            if (!HandleDamage(other)) return;
+
+            if (destroyThisTriggerDetector) Invoke(nameof(DestroyThisTriggerDetector), DetectorDisableDelay);
+            if (destroyWhenDamage) poolObject.ReturnToPool();
         }
 
         private void DestroyThisTriggerDetector()
         {
-            for (int i = 0; i < triggerColliders.Count; i++)
+            SetTriggerColliders(false);
+            enabled = false;
+        }
+
+        private void SetTriggerColliders(bool isEnabled)
+        {
+            foreach (Collider triggerCollider in triggerColliders)
             {
-                triggerColliders[i].enabled = false;
+                if (triggerCollider != null) triggerCollider.enabled = isEnabled;
             }
-            this.enabled = false;
         }
     }
 }

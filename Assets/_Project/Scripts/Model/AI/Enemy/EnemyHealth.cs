@@ -5,6 +5,8 @@ namespace TW
 {
     public class EnemyHealth : BaseHealth
     {
+        private const float HealthPerExtraPlayer = .1f;
+
         [SerializeField]
         protected string staggeredAnimNameString = "Staggered";
         [SerializeField]
@@ -13,64 +15,76 @@ namespace TW
         [SerializeField]
         private float maxDamageUntilStagger = 20f;
 
+        public float minVelocityToDealDamage = 8f;
+        public float totalVelocity;
+        public bool canBeStaggerd = true;
+
+        /// <summary>Damage dealt, origin.</summary>
+        public System.Action<float, GameObject> onDamage;
+
         private float damageUntilStagger = 0;
 
         private EnemyController enemyController;
 
         public EnemyController EnemyController { set => enemyController = value; }
 
-        public float minVelocityToDealDamage = 8f;
-
-        public float totalVelocity;
-
         protected Vector3 previousPosition;
-
-        public bool canBeStaggerd = true;
-
-        public System.Action<float, GameObject>  onDamage;
 
         protected override void Start()
         {
             InitOnHealthChangedAction();
-            if (IsServer)
-            {
-                maxHealth.Value *= (1 + ((NetworkManager.Singleton.ConnectedClientsList.Count - 1) * .1f));
-                health.Value = maxHealth.Value;
-            }
+            if (!IsServer) return;
+
+            maxHealth.Value *= ScaleWithPlayerCount(HealthPerExtraPlayer);
+            health.Value = maxHealth.Value;
+        }
+
+        protected static float ScaleWithPlayerCount(float perExtraPlayer)
+        {
+            int extraPlayers = Mathf.Max(0, NetworkManager.Singleton.ConnectedClientsList.Count - 1);
+            return 1 + extraPlayers * perExtraPlayer;
         }
 
         protected virtual void FixedUpdate()
         {
             if (NetworkManager.Singleton != null && !NetworkManager.Singleton.IsServer) return;
+
             totalVelocity = ((transform.position - previousPosition) / Time.deltaTime).magnitude;
             previousPosition = transform.position;
         }
 
-        public override void TakeDamage(Elements damageType, float damage, GameObject origin)
+        public override float TakeDamage(Elements damageType, float damage, GameObject origin)
         {
-            base.TakeDamage(damageType, damage, origin);
+            float dealt = base.TakeDamage(damageType, damage, origin);
+            if (dealt <= 0) return dealt;
 
-            float totalDamage = damage * DamageMultiplier.table[type][damageType];
-            if (totalDamage <= 0) return;
+            PlayHitReaction(dealt);
+            onDamage?.Invoke(dealt, origin);
 
-            damageUntilStagger += totalDamage;
-
-            if (health.Value > 0 && damageUntilStagger > maxDamageUntilStagger && canBeStaggerd)
-            {
-                enemyController.AnimatorController.PlayTargetAnimation(staggeredAnimNameString, true);
-                damageUntilStagger = 0;
-            }
-            else
-            {
-                enemyController.AnimatorController.PlayTargetAnimation(damagedAnimNameString);
-            }
-            onDamage?.Invoke(damage, origin);
+            return dealt;
         }
 
-        public void TakeDamage(Elements damageType, float damage, PlayerController player)
+        public float TakeDamage(Elements damageType, float damage, PlayerController player)
         {
-            TakeDamage(damageType, damage, player.gameObject);
-            enemyController.BaseAI.RegisterDamage(player, damage);
+            float dealt = TakeDamage(damageType, damage, player.gameObject);
+            if (dealt > 0) enemyController.BaseAI.RegisterDamage(player, dealt);
+
+            return dealt;
+        }
+
+        private void PlayHitReaction(float dealt)
+        {
+            damageUntilStagger += dealt;
+
+            bool shouldStagger = health.Value > 0 && canBeStaggerd && damageUntilStagger > maxDamageUntilStagger;
+            if (!shouldStagger)
+            {
+                enemyController.AnimatorController.PlayTargetAnimation(damagedAnimNameString);
+                return;
+            }
+
+            enemyController.AnimatorController.PlayTargetAnimation(staggeredAnimNameString, true);
+            damageUntilStagger = 0;
         }
     }
 }

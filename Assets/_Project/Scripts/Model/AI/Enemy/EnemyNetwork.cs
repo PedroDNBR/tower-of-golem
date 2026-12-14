@@ -6,6 +6,9 @@ namespace TW
 {
     public abstract class EnemyNetwork : NetworkBehaviour
     {
+        private const float DeathAnimationDuration = 3f;
+        private const string DeadAnimName = "Dead";
+
         protected EnemyController enemyController;
         protected EnemyUI enemyUI;
         protected EnemyHealth enemyHealth;
@@ -20,38 +23,21 @@ namespace TW
             enemyUI = GetComponent<EnemyUI>();
             enemyHealth = GetComponent<EnemyHealth>();
             animatorController = GetComponentInChildren<AnimatorController>();
-            animator= GetComponentInChildren<Animator>();
+            animator = GetComponentInChildren<Animator>();
 
-            if(enemyUI != null) enemyUI.enabled = IsServer;
+            if (enemyUI != null) enemyUI.enabled = IsServer;
             enemyHealth.enabled = IsServer;
             enemyHealth.InitOnHealthChangedAction();
             animatorController.enabled = IsServer;
 
-
             if (IsServer) return;
 
-            var damageColliders1 = GetComponentsInChildren<DealDamageWhenTriggerEnter>();
-            var damageColliders2 = GetComponentsInChildren<ShouldReceiveDamage>();
+            // Only the server resolves damage, so clients keep no live damage colliders.
+            foreach (var trigger in GetComponentsInChildren<DealDamageWhenTriggerEnter>())
+                trigger.enabled = false;
 
-            foreach (var damage in damageColliders1) 
-                damage.enabled = false;
-
-            foreach (var damage in damageColliders2)
-                damage.enabled = false;
-        }
-
-        public override void OnDestroy()
-        {
-            Destroy(GetComponent<NetworkAnimator>());
-            animator.gameObject.name = "EU MORRI";
-            animator.transform.SetParent(null);
-            animator.enabled = true;
-            animator.SetBool(Constants.isBusyString, true);
-            animator.CrossFade("Dead", 0);
-            Destroy(animatorController);
-            Invoke(nameof(DisableAnimator), 3);
-
-            base.OnDestroy();
+            foreach (var receiver in GetComponentsInChildren<ShouldReceiveDamage>())
+                receiver.enabled = false;
         }
 
         public override void OnNetworkDespawn()
@@ -60,21 +46,42 @@ namespace TW
             base.OnNetworkDespawn();
         }
 
+        public override void OnDestroy()
+        {
+            PlayDetachedDeathAnimation();
+            base.OnDestroy();
+        }
+
         protected virtual void Die()
         {
             enemyController.BaseAI.Die();
             enemyController.BaseAI.enabled = false;
             enemyController.EnemyAttackEnableColliders?.DestroyAllColliders();
+
             if (enemyController.EnemyAttackSpawner != null)
-            {
                 enemyController.EnemyAttackSpawner.enabled = false;
-            }
+        }
+
+        /// <summary>The corpse outlives this object, so the rig is reparented before the enemy is torn down.</summary>
+        private void PlayDetachedDeathAnimation()
+        {
+            if (animator == null) return;
+
+            Destroy(GetComponent<NetworkAnimator>());
+            Destroy(animatorController);
+
+            animator.transform.SetParent(null);
+            animator.enabled = true;
+            animator.SetBool(Constants.isBusyString, true);
+            animator.CrossFade(DeadAnimName, 0);
+
+            Invoke(nameof(DisableAnimator), DeathAnimationDuration);
         }
 
         private void DisableAnimator()
         {
-            animatorController.enabled = false;
-            animator.enabled = false;
+            if (animatorController != null) animatorController.enabled = false;
+            if (animator != null) animator.enabled = false;
         }
     }
 }

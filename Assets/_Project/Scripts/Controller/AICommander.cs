@@ -6,6 +6,7 @@ using UnityEngine;
 
 namespace TW
 {
+    /// <summary>Server-only: picks each enemy's target and caps how many may crowd one player.</summary>
     public class AICommander : MonoBehaviour
     {
         public static AICommander Instance { get; private set; }
@@ -13,93 +14,84 @@ namespace TW
         public float checkInterval = 10f;
         public int maxAttackersPerPlayer = 4;
 
-        private Dictionary<PlayerController, List<BaseAI>> engagements = new();
-
         private readonly List<BaseAI> activeEnemies = new();
 
         private void Awake()
         {
-            if(!NetworkManager.Singleton.IsServer) Destroy(gameObject);
+            if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer || Instance != null)
+            {
+                Destroy(gameObject);
+                return;
+            }
 
-            if (Instance == null) Instance = this;
-            else Destroy(gameObject);
+            Instance = this;
         }
 
-        private void Start()
+        private void OnDestroy()
         {
-            StartCoroutine(CoordinateCombatLoop());
+            if (Instance == this) Instance = null;
         }
+
+        private void Start() => StartCoroutine(CoordinateCombatLoop());
 
         public void Register(BaseAI ai)
         {
-            if (!activeEnemies.Contains(ai))
-                activeEnemies.Add(ai);
+            if (ai != null && !activeEnemies.Contains(ai)) activeEnemies.Add(ai);
         }
 
-        public void Unregister(BaseAI ai)
-        {
-            if (activeEnemies.Contains(ai))
-                activeEnemies.Remove(ai);
-        }
+        public void Unregister(BaseAI ai) => activeEnemies.Remove(ai);
 
         private IEnumerator CoordinateCombatLoop()
         {
+            var wait = new WaitForSeconds(checkInterval);
+
             while (true)
             {
-                yield return new WaitForSeconds(checkInterval);
-
-                //Debug.Log(engagements.Count);
+                yield return wait;
                 CoordinateAll();
             }
         }
 
         private void CoordinateAll()
         {
-            foreach (var ai in activeEnemies)
+            activeEnemies.RemoveAll(ai => ai == null);
+
+            foreach (BaseAI ai in activeEnemies)
             {
-                if (ai == null) continue;
-
-
-                var bestTarget = ai.GetBestTarget();
-                if (bestTarget != null)
-                    ai.currentPlayerInsight = bestTarget;
+                PlayerController bestTarget = ai.GetBestTarget();
+                if (bestTarget != null) ai.currentPlayerInsight = bestTarget;
             }
 
             var groups = activeEnemies
-                .Where(ai => ai != null && ai.currentPlayerInsight != null)
+                .Where(ai => ai.currentPlayerInsight != null)
                 .GroupBy(ai => ai.currentPlayerInsight);
 
             foreach (var group in groups)
-            {
                 CoordinateAttackersForPlayer(group.Key, group.ToList());
-            }
         }
 
         private void CoordinateAttackersForPlayer(PlayerController player, List<BaseAI> enemies)
         {
             if (player == null || enemies.Count == 0) return;
 
-            List<BaseAI> sorted = enemies
-                .OrderBy(k => Vector3.Distance(k.transform.position, player.transform.position))
+            List<BaseAI> byDistance = enemies
+                .OrderBy(ai => Vector3.Distance(ai.transform.position, player.transform.position))
                 .ToList();
 
-            for (int i = 0; i < sorted.Count; i++)
+            for (int i = 0; i < byDistance.Count; i++)
             {
-                var knight = sorted[i];
-                if (knight == null) continue;
+                BaseAI ai = byDistance[i];
 
                 if (i < maxAttackersPerPlayer)
                 {
-                    if (knight.CurrentState != knight.followPlayerState)
-                        knight.SwitchState(knight.followPlayerState);
+                    if (ai.CurrentState != ai.followPlayerState)
+                        ai.SwitchState(ai.followPlayerState);
                 }
-                else
+                else if (ai.CurrentState is not CircleAroundPlayerState)
                 {
-                    if (knight.CurrentState != States.circleAroundPlayerState)
-                        knight.SwitchState(States.circleAroundPlayerState);
+                    ai.SwitchState(ai.StateSet.Get<CircleAroundPlayerState>());
                 }
             }
         }
     }
 }
-

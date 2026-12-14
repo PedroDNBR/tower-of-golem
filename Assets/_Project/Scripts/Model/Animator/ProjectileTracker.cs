@@ -8,15 +8,19 @@ namespace TW
         public string id;
         public PoolObject poolObject;
 
+        /// <summary>Animation event; releases the projectile the current attack spawned.</summary>
         public void DestroyTrackedProjectile()
         {
-            if (!string.IsNullOrEmpty(id) && trackedProjectile != null)
+            if (trackedProjectile == null) return;
+
+            if (!string.IsNullOrEmpty(id) && poolObject != null &&
+                ObjectPoolController.instance.spellsPool.TryGetValue(id, out var pool))
             {
-                Debug.Log(poolObject, this);
-                ObjectPoolController.instance.spellsPool[id].Release(poolObject);
+                pool.Release(poolObject);
                 return;
             }
-            if (trackedProjectile != null) Destroy(trackedProjectile.gameObject);
+
+            Destroy(trackedProjectile.gameObject);
         }
     }
 }

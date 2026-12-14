@@ -1,6 +1,4 @@
-using System;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 
 namespace TW
@@ -12,38 +10,29 @@ namespace TW
         [SerializeField]
         List<ObjectMaterials> materials = new List<ObjectMaterials>();
 
-        List<Material> newList = new List<Material>();
+        private readonly List<Material> currentMaterials = new();
 
         private void Start()
         {
             meshRenderer = GetComponent<MeshRenderer>();
-            newList = meshRenderer.materials.ToList();
+            meshRenderer.GetMaterials(currentMaterials);
         }
 
-        public void ChangeToNormalMaterial()
+        public void ChangeToNormalMaterial() => Apply(normal: true);
+
+        public void ChangeToTransparentMaterial() => Apply(normal: false);
+
+        private void Apply(bool normal)
         {
-            foreach (var material in materials)
-            {
-                newList[material.materialIndex] = material.normalMaterial;
-                meshRenderer.SetMaterials(newList);
-            }
-        }
+            if (meshRenderer == null || currentMaterials.Count == 0) return;
 
-        public void ChangeToTransparentMaterial()
-        {
-            foreach (var material in materials)
+            foreach (ObjectMaterials material in materials)
             {
-                newList[material.materialIndex] = material.transparentMaterial;
-                meshRenderer.SetMaterials(newList);
+                if (material.materialIndex < 0 || material.materialIndex >= currentMaterials.Count) continue;
+                currentMaterials[material.materialIndex] = normal ? material.normalMaterial : material.transparentMaterial;
             }
-        }
-    }
 
-    [Serializable]
-    public class ObjectMaterials
-    {
-        public int materialIndex = 0;
-        public Material normalMaterial;
-        public Material transparentMaterial;
+            meshRenderer.SetMaterials(currentMaterials);
+        }
     }
 }

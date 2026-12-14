@@ -27,11 +27,14 @@ namespace TW
             UIUtils.ConvertToSliderValue(enemyHealthSlider, current, max);
         }
 
-        public void SetEnemyStats(ref EnemyController enemy) => enemyNameText.text = enemy.name;
+        public void SetEnemyStats(EnemyController enemy)
+        {
+            if (enemyNameText != null && enemy != null) enemyNameText.text = enemy.name;
+        }
 
         public void SetEnemyStatsVisible(bool isVisible)
         {
-            if(enemyHUD != null) enemyHUD.gameObject.SetActive(isVisible);
+            if (enemyHUD != null) enemyHUD.gameObject.SetActive(isVisible);
         }
     }
 }

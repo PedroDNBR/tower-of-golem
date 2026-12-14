@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -9,17 +8,13 @@ namespace TW
         [SerializeField]
         public List<CameraShakeInfo> cameraShakeInfos = new List<CameraShakeInfo>();
 
+        /// <summary>Animation event; the argument indexes <see cref="cameraShakeInfos"/>.</summary>
         public void ShakeCamera(int i)
         {
-            CameraShake.Instance.ShakeCamera(cameraShakeInfos[i].strength, cameraShakeInfos[i].shakeTime, cameraShakeInfos[i].shakeVelocity);
-        }
-    }
+            if (CameraShake.Instance == null || i < 0 || i >= cameraShakeInfos.Count) return;
 
-    [Serializable]
-    public class CameraShakeInfo
-    {
-        public float strength;
-        public float shakeTime;
-        public float shakeVelocity;
+            CameraShakeInfo info = cameraShakeInfos[i];
+            CameraShake.Instance.ShakeCamera(info.strength, info.shakeTime, info.shakeVelocity);
+        }
     }
 }

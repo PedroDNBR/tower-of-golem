@@ -4,6 +4,9 @@ namespace TW
     {
         // Animations
         public const string isBusyString = "isBusy";
+        public const string horizontalString = "horizontal";
+        public const string verticalString = "vertical";
+        public const string rotatingString = "rotating";
 
         // AI
         public const int backingOffMaxAttempts = 5;
@@ -16,4 +19,3 @@ namespace TW
         public const int MAX_PLAYER_IN_LOBBY = 4;
     }
 }
-

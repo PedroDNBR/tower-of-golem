@@ -1,4 +1,3 @@
-﻿using System;
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
@@ -10,54 +9,29 @@ namespace TW
         [SerializeField]
         private List<AttackData> attackAttackDataList = new List<AttackData>();
 
+        private readonly Dictionary<string, AttackData> attacks = new();
+
         private BaseHealth originHealth;
-
-        public BaseHealth OriginHealth { set => originHealth = value; }
-
-        private Dictionary<string, AttackInstanceData> attacks = new Dictionary<string, AttackInstanceData>();
 
         private ProjectileTracker projectileTracker;
 
+        public BaseHealth OriginHealth { set => originHealth = value; }
+
         private void Awake()
         {
-            for (int i = 0; i < attackAttackDataList.Count; i++)
-            {
-                AttackInstanceData attackInstanceData = new AttackInstanceData();
-                attackInstanceData.attackId = attackAttackDataList[i].attackId;
-                attackInstanceData.origin = attackAttackDataList[i].origin;
-                attacks.Add(attackAttackDataList[i].attackName, attackInstanceData);
-            }
+            foreach (AttackData attack in attackAttackDataList)
+                attacks[attack.attackName] = attack;
 
             projectileTracker = GetComponent<ProjectileTracker>();
         }
 
+        /// <summary>Target of the "SpawnAttack" animation event.</summary>
         public void SpawnAttack(string name)
         {
-            if (!IsServer) return;
+            if (!IsServer || !attacks.TryGetValue(name, out AttackData attack)) return;
 
-            attacks[name].origin.gameObject.SetActive(true);
-            ShootServerRpc(name, attacks[name].origin.position, attacks[name].origin.rotation);
-        }
-
-        private void Shoot(string name, Vector3 position, Quaternion rotation)
-        {
-            attacks[name].origin.gameObject.SetActive(true);
-            PoolObject damageOnEnterObj = ObjectPoolController.instance.InstantiateSpell(attacks[name].attackId, position, rotation);
-            if (damageOnEnterObj.GetComponent<AddToTrackedProjectiles>() != null)
-                if (projectileTracker != null) damageOnEnterObj.GetComponent<AddToTrackedProjectiles>().AddToTracker(projectileTracker, attacks[name].attackId);
-            
-            if (!IsServer) return;
-
-            DealDamageWhenTrigger dealDamageWhenTrigger = damageOnEnterObj.GetComponent<DealDamageWhenTrigger>();
-            if (dealDamageWhenTrigger == null) dealDamageWhenTrigger = damageOnEnterObj.GetComponentInChildren<DealDamageWhenTrigger>();
-            if (dealDamageWhenTrigger == null) dealDamageWhenTrigger = damageOnEnterObj.GetComponentInParent<DealDamageWhenTrigger>();
-            if (dealDamageWhenTrigger != null) dealDamageWhenTrigger.CharacterBaseHealth = originHealth;
-
-            StopProjectileWhenCollide stopProjectileWhenCollide = damageOnEnterObj.GetComponent<StopProjectileWhenCollide>();
-            if (stopProjectileWhenCollide == null) stopProjectileWhenCollide = damageOnEnterObj.GetComponentInChildren<StopProjectileWhenCollide>();
-            if (stopProjectileWhenCollide == null) stopProjectileWhenCollide = damageOnEnterObj.GetComponentInParent<StopProjectileWhenCollide>();
-            if (stopProjectileWhenCollide != null) stopProjectileWhenCollide.origin = transform.root;
-
+            attack.origin.gameObject.SetActive(true);
+            ShootServerRpc(name, attack.origin.position, attack.origin.rotation);
         }
 
         [ServerRpc]
@@ -71,30 +45,30 @@ namespace TW
         public void ShootClientRpc(string name, Vector3 position, Quaternion rotation)
         {
             if (IsServer || IsLocalPlayer) return;
-            attacks[name].origin.gameObject.SetActive(true);
-            PoolObject damageOnEnterObj = ObjectPoolController.instance.InstantiateSpell(attacks[name].attackId, position, rotation);
-            if (damageOnEnterObj.GetComponent<AddToTrackedProjectiles>() != null)
-                if (projectileTracker != null) damageOnEnterObj.GetComponent<AddToTrackedProjectiles>().AddToTracker(projectileTracker, attacks[name].attackId);
-            
-            StopProjectileWhenCollide stopProjectileWhenCollide = damageOnEnterObj.GetComponent<StopProjectileWhenCollide>();
-            if (stopProjectileWhenCollide == null) stopProjectileWhenCollide = damageOnEnterObj.GetComponentInChildren<StopProjectileWhenCollide>();
-            if (stopProjectileWhenCollide == null) stopProjectileWhenCollide = damageOnEnterObj.GetComponentInParent<StopProjectileWhenCollide>();
-            if (stopProjectileWhenCollide != null) stopProjectileWhenCollide.origin = transform.root;
+            Shoot(name, position, rotation);
         }
-    }
 
-    [Serializable]
-    class AttackData
-    {
-        public string attackName;
-        public string attackId;
-        public Transform origin;
-    }
+        private void Shoot(string name, Vector3 position, Quaternion rotation)
+        {
+            if (!attacks.TryGetValue(name, out AttackData attack)) return;
 
-    [Serializable]
-    class AttackInstanceData
-    {
-        public string attackId;
-        public Transform origin;
+            attack.origin.gameObject.SetActive(true);
+
+            PoolObject projectile = ObjectPoolController.instance.InstantiateSpell(attack.attackId, position, rotation);
+            if (projectile == null) return;
+
+            var tracked = projectile.GetComponent<AddToTrackedProjectiles>();
+            if (tracked != null && projectileTracker != null)
+                tracked.AddToTracker(projectileTracker, attack.attackId);
+
+            var stopOnCollide = ComponentUtils.FindInHierarchy<StopProjectileWhenCollide>(projectile);
+            if (stopOnCollide != null) stopOnCollide.origin = transform.root;
+
+            // Only the server resolves damage, so only it needs the attacker's health.
+            if (!IsServer) return;
+
+            var dealDamage = ComponentUtils.FindInHierarchy<DealDamageWhenTrigger>(projectile);
+            if (dealDamage != null) dealDamage.CharacterBaseHealth = originHealth;
+        }
     }
 }

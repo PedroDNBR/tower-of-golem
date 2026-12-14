@@ -3,12 +3,6 @@ using UnityEngine;
 
 namespace TW
 {
-    public enum AuthorityMode
-    {
-        Server,
-        Client
-    }
-
     [DisallowMultipleComponent]
     public class ClientNetworkTransform : NetworkTransform
     {
@@ -17,9 +11,6 @@ namespace TW
 
         protected override bool OnIsServerAuthoritative() => mode == AuthorityMode.Server;
 
-        public void SetServerAuthorative(AuthorityMode authorityMode)
-        {
-            mode = authorityMode;
-        }
+        public void SetServerAuthorative(AuthorityMode authorityMode) => mode = authorityMode;
     }
 }

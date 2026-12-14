@@ -1,40 +1,36 @@
-using UnityEngine;
-
 namespace TW
 {
     public class UnarmedState : IAIState
     {
-        private const string RECOVER_WEAPON_ANIM_NAME = "RecoverWeapon";
+        private const string RecoverWeaponAnim = "RecoverWeapon";
 
-        public void Enter(BaseAI baseAI)
-        {
-            if (
-                !baseAI.enemyController.AnimatorController.GetIsBusyBool() && 
-                !baseAI.actionFlag &&
-                (baseAI as Boss).AreAllWeaponsAreDisabled()
-                )
-            {
-                baseAI.enemyController.AnimatorController.PlayTargetAnimation(RECOVER_WEAPON_ANIM_NAME);
-            }
-        }
+        public void Enter(BaseAI baseAI) => TryRecoverWeapon(baseAI);
 
         public void Execute(BaseAI baseAI)
         {
-            if (
-                !baseAI.enemyController.AnimatorController.GetIsBusyBool() &&
-                !baseAI.actionFlag &&
-                (baseAI as Boss).AreAllWeaponsAreDisabled()
-                )
+            if (baseAI is not Boss boss) return;
+
+            if (!boss.AreAllWeaponsAreDisabled())
             {
-                baseAI.enemyController.AnimatorController.PlayTargetAnimation(RECOVER_WEAPON_ANIM_NAME);
+                baseAI.SwitchState(baseAI.followPlayerState);
+                return;
             }
 
-            if(!(baseAI as Boss).AreAllWeaponsAreDisabled()) baseAI.SwitchState(States.followPlayerState);
+            TryRecoverWeapon(baseAI);
         }
 
-        public void Exit(BaseAI baseAI)
+        public void Exit(BaseAI baseAI) { }
+
+        private static void TryRecoverWeapon(BaseAI baseAI)
         {
-            
+            if (baseAI is not Boss boss) return;
+
+            if (baseAI.enemyController.AnimatorController.GetIsBusyBool() ||
+                baseAI.actionFlag ||
+                !boss.AreAllWeaponsAreDisabled())
+                return;
+
+            baseAI.enemyController.AnimatorController.PlayTargetAnimation(RecoverWeaponAnim);
         }
     }
 }

@@ -5,65 +5,57 @@ namespace TW
 {
     public class CircleAroundPlayerState : IAIState
     {
-        Vector3 relativeOffset;
+        private const float RepathInterval = 1.5f;
 
-        float time = 0;
+        private Vector3 relativeOffset;
+        private float time;
 
         public void Enter(BaseAI baseAI)
         {
             baseAI.agent.stoppingDistance = baseAI.stoppingDistance;
-            Vector3 relativeOffset = baseAI.GetLocationAroundPosition(7f, 8f);
-            Vector3 targetPos = baseAI.currentPlayerInsight.transform.position + relativeOffset;
-            if (NavMesh.SamplePosition(targetPos, out NavMeshHit hit, 2f, NavMesh.AllAreas))
-            {
-                baseAI.circlePos = hit.position;
-                baseAI.agent.SetDestination(hit.position);
-            }
+            time = 0;
+            relativeOffset = baseAI.GetLocationAroundPosition(7f, 8f);
+            FollowNewPosition(baseAI);
         }
 
         public void Execute(BaseAI baseAI)
         {
             if (baseAI.currentPlayerInsight == null)
             {
-                baseAI.SwitchState(States.roamingState);
+                baseAI.SwitchState(baseAI.StateSet.Get<RoamingState>());
                 return;
             }
 
-            if(time > 1.5f)
+            time += Time.deltaTime;
+            if (time > RepathInterval)
             {
                 FollowNewPosition(baseAI);
                 time = 0;
             }
 
-            time += Time.deltaTime;
-
             Vector3 targetPos = baseAI.currentPlayerInsight.transform.position + relativeOffset;
-            float distToTarget = Vector3.Distance(baseAI.transform.position, targetPos);
-
-            if (distToTarget < baseAI.stoppingDistance + 0.4f)
-            {
-                UpdateCircleTarget(baseAI);
-            }
+            if (Vector3.Distance(baseAI.transform.position, targetPos) < baseAI.stoppingDistance + 0.4f)
+                relativeOffset = baseAI.GetLocationAroundPosition(7f, 10f);
 
             baseAI.HandleRotation(true);
         }
 
-        public void Exit(BaseAI baseAI) { }
-
-        private void UpdateCircleTarget(BaseAI baseAI)
+        public void Exit(BaseAI baseAI)
         {
-            relativeOffset = baseAI.GetLocationAroundPosition(7f, 10f);
+            relativeOffset = Vector3.zero;
+            time = 0;
         }
 
         private void FollowNewPosition(BaseAI baseAI)
         {
+            if (baseAI.currentPlayerInsight == null) return;
+
             Vector3 targetPos = baseAI.currentPlayerInsight.transform.position + relativeOffset;
 
-            if (NavMesh.SamplePosition(targetPos, out NavMeshHit hit, 2f, NavMesh.AllAreas))
-            {
-                baseAI.circlePos = hit.position;
-                baseAI.agent.SetDestination(hit.position);
-            }
+            if (!NavMesh.SamplePosition(targetPos, out NavMeshHit hit, 2f, NavMesh.AllAreas)) return;
+
+            baseAI.circlePos = hit.position;
+            baseAI.agent.SetDestination(hit.position);
         }
     }
 }

@@ -73,7 +73,6 @@ namespace TW
             BossArea.instance.gameObject.SetActive(true);
             //LevelManager.instance.bossArenaLeftDoor.SetActive(false);
             //LevelManager.instance.bossArenaRightDoor.SetActive(false);
-            Debug.Log("OpenDoors");
             await LevelManager.instance.OpenDoorsLerp(1f);
         }
 

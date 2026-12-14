@@ -671,7 +671,7 @@ GameObject:
   m_Icon: {fileID: -5442936267250999957, guid: 0000000000000000d000000000000000, type: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &63727386
 Transform:
   m_ObjectHideFlags: 0
@@ -2277,7 +2277,7 @@ GameObject:
   m_Icon: {fileID: -5442936267250999957, guid: 0000000000000000d000000000000000, type: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &150545456
 Transform:
   m_ObjectHideFlags: 0
@@ -3933,7 +3933,7 @@ GameObject:
   m_Icon: {fileID: -5442936267250999957, guid: 0000000000000000d000000000000000, type: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &250519139
 Transform:
   m_ObjectHideFlags: 0
@@ -4553,7 +4553,7 @@ GameObject:
   m_Icon: {fileID: -5442936267250999957, guid: 0000000000000000d000000000000000, type: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &321077575
 Transform:
   m_ObjectHideFlags: 0
@@ -18913,7 +18913,7 @@ GameObject:
   m_Icon: {fileID: 4422084297763085224, guid: 0000000000000000d000000000000000, type: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &1057775750
 Transform:
   m_ObjectHideFlags: 0
@@ -26768,7 +26768,7 @@ GameObject:
   m_Icon: {fileID: -5442936267250999957, guid: 0000000000000000d000000000000000, type: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &1341592560
 Transform:
   m_ObjectHideFlags: 0
@@ -27067,8 +27067,8 @@ MonoBehaviour:
   element: 0
   destroyWhenDamage: 0
   ignoreOrigin: 1
-  playerController: {fileID: 0}
   spawnDamageTriggersWhenDestroyed: []
+  playerController: {fileID: 0}
   poolObject: {fileID: 0}
   damageInterval: 0.2
 --- !u!64 &1351550594
@@ -27487,9 +27487,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   boss: {fileID: 0}
-  bossPrefab: {fileID: 5100843007079931135, guid: ea118dc8dafc0314fb735c17ea6356f8,
-    type: 3}
-  spawnPoint: {fileID: 0}
   bossFightSceneName: TestBossArena
   startScale: {x: 0, y: 0, z: 0}
 --- !u!64 &1372592871
@@ -32999,7 +32996,7 @@ GameObject:
   m_Icon: {fileID: -5442936267250999957, guid: 0000000000000000d000000000000000, type: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &1742377458
 Transform:
   m_ObjectHideFlags: 0

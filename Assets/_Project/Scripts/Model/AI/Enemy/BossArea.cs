@@ -6,13 +6,10 @@ namespace TW
 {
     public class BossArea : PlayerInAreaCounter
     {
-        [SerializeField]
-        public EnemyController boss;
+        private const float InactiveAreaScale = .7f;
 
         [SerializeField]
-        private GameObject bossPrefab;
-        [SerializeField]
-        private Transform spawnPoint;
+        public EnemyController boss;
 
         [SerializeField]
         private string bossFightSceneName;
@@ -26,16 +23,12 @@ namespace TW
 
         public Vector3 startScale;
 
-        private void OnEnable()
-        {
-            enabled = NetworkManager.Singleton.IsServer;
-        }
+        private void OnEnable() => enabled = NetworkManager.Singleton.IsServer;
 
         private void Start()
         {
             startScale = transform.localScale;
-
-            transform.localScale = transform.localScale * .7f;
+            transform.localScale *= InactiveAreaScale;
         }
 
         private void OnTriggerEnter(Collider other)
@@ -44,47 +37,22 @@ namespace TW
             if (player == null) return;
 
             AddPlayerToArea(player);
-
-            //if (boss != null && boss.gameObject.activeSelf)
-            //{
-            //    player.PlayerUI.SetBossUIInPlayerVisible(true);
-            //}
-        }
-
-        protected override void AllPlayersInArena()
-        {
-            if (((NetworkGameManager)NetworkManager.Singleton).IsServer && boss == null)
-            {
-                //GameObject spawnedBoss = ((NetworkGameManager)NetworkManager.Singleton).SpawnMob(bossPrefab, spawnPoint);
-                //boss = spawnedBoss.GetComponent<EnemyController>();
-                //boss.gameObject.SetActive(true);
-                //boss.enabled = true;
-                //boss.BaseAI.enabled = true;
-                //onBossSpawned.Invoke();
-                //boss.GetComponent<EnemyHealth>().onDeath += () => onBossKilled?.Invoke();
-                ((NetworkGameManager)NetworkManager.Singleton).SceneManager.LoadScene(bossFightSceneName, UnityEngine.SceneManagement.LoadSceneMode.Single);
-            }
         }
 
         private void OnTriggerExit(Collider other)
         {
-            if (boss == null) return;
-
             PlayerController player = other.gameObject.GetComponentInParent<PlayerController>();
             if (player == null) return;
 
             RemovePlayerFromArea(player);
-
-            //player.PlayerUI.SetBossUIInPlayerVisible(false);
         }
 
-        private void OnDestroy()
+        protected override void AllPlayersInArena()
         {
-            //for (int i = 0; i < playersInArea.Count; i++)
-            //{
-            //    if(playersInArea[i].PlayerUI != null) playersInArea[i].PlayerUI.SetBossUIInPlayerVisible( false);
-            //}
-            //if(boss != null) boss.UnsetHealthListener();
+            if (!NetworkManager.Singleton.IsServer || boss != null) return;
+
+            NetworkManager.Singleton.SceneManager.LoadScene(
+                bossFightSceneName, UnityEngine.SceneManagement.LoadSceneMode.Single);
         }
     }
 }
