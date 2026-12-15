@@ -595,7 +595,7 @@ namespace TW.Sandbox.Sim
 
         private static ScenarioResult RunNetworkedScenario(
             int latencyTicks, int ticks, int players, bool omniscient, bool humanLike,
-            bool withDirector = false, bool inputFrames = false, int anchorInterval = 1)
+            bool withDirector = false, bool inputFrames = false, int anchorInterval = 1, bool fireGuardian = false)
         {
             // The client must lead the server, or its input for tick T lands after the server ran T
             // and gets discarded as late. The lead is the one-way latency plus a tick of jitter margin.
@@ -606,10 +606,10 @@ namespace TW.Sandbox.Sim
             // spawn config on both, so the enemy body layout and the intent streams line up.
             EnemyDirector serverDirector = null, clientDirector = null;
             SimWorld serverWorld = withDirector
-                ? BuildNetworkedWorld(players, out serverDirector)
+                ? (fireGuardian ? BuildFireGuardianWorld(players, out serverDirector) : BuildNetworkedWorld(players, out serverDirector))
                 : BuildWorld(players: players);
             SimWorld clientWorld = withDirector
-                ? BuildNetworkedWorld(players, out clientDirector)
+                ? (fireGuardian ? BuildFireGuardianWorld(players, out clientDirector) : BuildNetworkedWorld(players, out clientDirector))
                 : BuildWorld(players: players);
 
             var server = new ServerSim(serverWorld, players);

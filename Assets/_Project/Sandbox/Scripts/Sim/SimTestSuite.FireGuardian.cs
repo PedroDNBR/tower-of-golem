@@ -22,6 +22,106 @@ namespace TW.Sandbox.Sim
             yield return AttackEndsAtTheLiveExitFrame();
             yield return FixedTrigIsAccurate();
             yield return BossTurnsLikeTheLiveSlerp();
+            yield return FireGuardianConvergesUnderLatency();
+        }
+
+        /// <summary>
+        /// A FireGuardian-shaped library: a two-window swing with baked damage, a fireball, a fan of flame
+        /// waves, a sword throw with disarm / recall / rearm, the recover-weapon move and a dodge - every one
+        /// ending at an exit frame before its last frame, like the live states.
+        /// </summary>
+        private static AttackLibrary FireGuardianLikeLibrary()
+        {
+            AttackTable Table(int frames, int end, Func<int, bool> live = null, int[] spawnAt = null, ProjectileKind[] kinds = null,
+                int disarm = -1, int recall = -1, int rearm = -1, float sideStep = 0f)
+            {
+                var radii = new[] { Fix64.FromFloat(0.6f) };
+                var offsets = new FixVector3[frames];
+                var liveFrames = new bool[frames];
+                var root = new FixVector3[frames];
+                for (int f = 0; f < frames; f++)
+                {
+                    offsets[f] = new FixVector3(Fix64.Zero, Fix64.One, Fix64.FromFloat(1.8f));
+                    liveFrames[f] = live != null && live(f);
+                    root[f] = new FixVector3(Fix64.FromFloat(sideStep / frames), Fix64.Zero, Fix64.Zero);
+                }
+                FixVector3[] spawnOffsets = null, spawnDirs = null;
+                if (spawnAt != null)
+                {
+                    spawnOffsets = new FixVector3[spawnAt.Length];
+                    spawnDirs = new FixVector3[spawnAt.Length];
+                    for (int i = 0; i < spawnAt.Length; i++)
+                    {
+                        spawnOffsets[i] = new FixVector3(Fix64.FromFloat(0.3f * (i - 1)), Fix64.FromFloat(1.5f), Fix64.One);
+                        spawnDirs[i] = new FixVector3(Fix64.FromFloat(0.2f * (i - 1)), Fix64.Zero, Fix64.One).Normalized;
+                    }
+                }
+                return new AttackTable(frames, radii, offsets, liveFrames, root, null, null, null,
+                    spawnAt, kinds, spawnOffsets, spawnDirs, null, new[] { Fix64.FromInt(30) }, disarm, recall, rearm, end);
+            }
+
+            return new AttackLibrary(
+                Table(90, 78, f => (f >= 20 && f <= 28) || (f >= 50 && f <= 58)),
+                Table(80, 70, spawnAt: new[] { 30 }, kinds: new[] { ProjectileKind.EnemyFireball }),
+                Table(70, 60, spawnAt: new[] { 20, 26, 32 }, kinds: new[] { ProjectileKind.FireWave, ProjectileKind.FireWave, ProjectileKind.FireWave }),
+                Table(160, 150, spawnAt: new[] { 20 }, kinds: new[] { ProjectileKind.Sword }, disarm: 22, recall: 110, rearm: 125),
+                Table(60, 50, rearm: 30),
+                Table(50, 40, sideStep: 3.5f));
+        }
+
+        private static SimWorld BuildFireGuardianWorld(int players, out EnemyDirector director)
+        {
+            var world = new SimWorld(20240607, FireGuardianLikeLibrary());
+            for (int i = 0; i < players; i++)
+                world.SpawnPlayer(i, new FixVector3(Fix64.FromInt(4 + i * 3), Fix64.FromFloat(1.5f), Fix64.FromInt(2)));
+
+            director = new EnemyDirector(new SeededWander(0xC0FFEE, SimConfig.ArenaRadius));
+            director.Add(world.SpawnEnemy(new FixVector3(Fix64.Zero, SimConfig.EnemyRadius, Fix64.FromInt(8))), WeightedArchetype(4,
+                // Wide, overlapping bands: the scripted players keep their distance, and this test is about
+                // the rules reconciling, not about the live bands (those come from the baked asset).
+                Option(0, 0f, 20f, 6, -50f, 50f),
+                Option(1, 0f, 20f, 4, -35f, 35f),
+                Option(2, 0f, 20f, 4, -35f, 35f),
+                Option(3, 4f, 20f, 3, -35f, 35f),
+                Option(5, 0f, 20f, 3, -35f, 35f)));
+            return world;
+        }
+
+        /// <summary>
+        /// The whole FireGuardian rule set - weighted picks off the enemy RNG, kept target and threat
+        /// retarget, exit frames, trigger spells, sword throw and recall - predicted by a client under a
+        /// 166 ms round trip must reconcile to the server's state exactly. Also checks, on a plain server
+        /// run, that the boss actually exercised most of the moveset (a test that never attacks proves nothing).
+        /// </summary>
+        private static SimTestResult FireGuardianConvergesUnderLatency()
+        {
+            var r = RunNetworkedScenario(latencyTicks: 5, ticks: 1200, players: 2, omniscient: false, humanLike: true,
+                withDirector: true, fireGuardian: true);
+
+            SimWorld world = BuildFireGuardianWorld(2, out EnemyDirector director);
+            var used = new HashSet<int>();
+            var spells = new HashSet<ProjectileKind>();
+            bool wentUnarmed = false;
+            var inputs = new SimInput[2];
+            for (int tick = 0; tick < 1200; tick++)
+            {
+                inputs[0] = HumanLikeInput(0, tick);
+                inputs[1] = HumanLikeInput(1, tick);
+                director.Tick(world);
+                world.Step(inputs);
+                foreach (SimBody body in world.Bodies)
+                {
+                    if (!body.Active) continue;
+                    if (body.Kind == BodyKind.Enemy && body.AttackId >= 0) used.Add(body.AttackId);
+                    if (body.Kind == BodyKind.Enemy && body.Unarmed) wentUnarmed = true;
+                    if (body.Kind == BodyKind.Projectile) spells.Add(body.ProjectileKind);
+                }
+            }
+
+            bool ok = r.mismatchAfterReconcile == 0 && r.lateInputs == 0 && used.Count >= 4;
+            return new SimTestResult("FireGuardian rules predict and reconcile exactly under 166 ms round trip", ok,
+                $"mismatches {r.mismatchAfterReconcile}, late inputs {r.lateInputs}, rollbacks {r.rollbacks}, worst resim {r.worstResimBurst}; " +
+                $"server run used attacks [{string.Join(",", used)}], spells [{string.Join(",", spells)}], went unarmed {wentUnarmed}");
         }
 
         private static SimTestResult FixedTrigIsAccurate()
