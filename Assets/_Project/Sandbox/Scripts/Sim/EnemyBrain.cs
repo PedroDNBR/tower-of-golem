@@ -540,37 +540,4 @@ namespace TW.Sandbox.Sim
             return Fix64.FromInt(v) / Fix64.FromInt(1024);
         }
     }
-
-    /// <summary>Deterministic angle helpers for config conversion (never per tick): pure Fix64, no float trig.</summary>
-    public static class FixAngles
-    {
-        private static readonly Fix64 DegToRad = Fix64.FromDouble(System.Math.PI / 180.0);
-
-        /// <summary>
-        /// cos(degrees) by a Taylor series in Fix64 after folding into [0, 90]. Integer arithmetic only, so
-        /// every peer gets the same bits from the same authored angle. Error well under 1e-4.
-        /// </summary>
-        public static Fix64 CosDegrees(Fix64 degrees)
-        {
-            Fix64 d = Fix64.Abs(degrees);
-            Fix64 full = Fix64.FromInt(360);
-            while (d >= full) d -= full;
-            if (d > Fix64.FromInt(180)) d = full - d;
-
-            // Fold onto [0, 90] (cos(180 - x) = -cos x) so the series stays short and accurate.
-            bool negate = d > Fix64.FromInt(90);
-            if (negate) d = Fix64.FromInt(180) - d;
-
-            Fix64 x = d * DegToRad;
-            Fix64 x2 = x * x;
-            Fix64 term = Fix64.One;
-            Fix64 sum = Fix64.One;
-            for (int n = 1; n <= 7; n++)
-            {
-                term = -term * x2 / Fix64.FromInt((2 * n - 1) * (2 * n));
-                sum += term;
-            }
-            return negate ? -sum : sum;
-        }
-    }
 }

@@ -32,9 +32,12 @@ namespace TW.Sandbox.Sim
             origin + TransformDirection(local);
 
         /// <summary>
-        /// Turn toward <paramref name="target"/>. Normalised lerp rather than Slerp: Slerp needs acos
-        /// and sin, nlerp needs only sqrt, which IEEE defines exactly. The easing curve differs slightly
-        /// from a true Slerp and no player will ever notice.
+        /// Turn toward <paramref name="target"/> by the fraction <paramref name="t"/> of the angle between
+        /// them: a true slerp, like the live boss's Quaternion.Slerp(rotation, target, dt * 10), so the
+        /// remaining angle shrinks by the same factor every tick however wide it is. (It was an nlerp,
+        /// which turns far slower at wide angles - ~6 deg instead of ~23 on the first tick at 150 deg - and
+        /// never turns at all from exactly behind.) The angle maths is the Fix64 series in FixAngles,
+        /// deterministic on every peer. At exactly 180 deg it turns counter-clockwise (seen from above).
         /// </summary>
         public FixBasis TurnToward(FixVector3 target, Fix64 t)
         {
@@ -42,9 +45,18 @@ namespace TW.Sandbox.Sim
             if (desired.SqrMagnitude == Fix64.Zero) return this;
 
             desired = desired.Normalized;
+            if (t >= Fix64.One) return new FixBasis(desired);
 
-            FixVector3 blended = Forward + (desired - Forward) * t;
-            return blended.SqrMagnitude == Fix64.Zero ? this : new FixBasis(blended);
+            Fix64 cos = Forward.X * desired.X + Forward.Z * desired.Z;
+            Fix64 sin = Forward.X * desired.Z - Forward.Z * desired.X;
+            Fix64 step = FixAngles.Atan2(sin, cos) * t;
+            if (step == Fix64.Zero) return this;
+
+            FixAngles.SinCos(step, out Fix64 s, out Fix64 c);
+            return new FixBasis(new FixVector3(
+                Forward.X * c - Forward.Z * s,
+                Fix64.Zero,
+                Forward.X * s + Forward.Z * c));
         }
 
         public static readonly FixBasis Identity = new FixBasis(new FixVector3(Fix64.Zero, Fix64.Zero, Fix64.One));

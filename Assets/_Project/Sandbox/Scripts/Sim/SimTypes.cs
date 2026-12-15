@@ -536,9 +536,10 @@ namespace TW.Sandbox.Sim
         public static readonly Fix64 AttackKnockback = Fix64.Zero;
 
         /// <summary>
-        /// How fast a boss turns toward its target, per tick, as an nlerp weight. The live BaseAI slerps
-        /// by Time.deltaTime * rotationSpeed (10) every frame, an exponential approach at ~10/s, which is
-        /// 1 - e^(-10/60) = 0.1535 per 60 Hz tick.
+        /// How fast a boss turns toward its target: the fraction of the remaining angle turned per tick
+        /// (FixBasis.TurnToward is a true slerp). The live BaseAI slerps by Time.deltaTime * rotationSpeed
+        /// (10) every Update, an exponential approach at ~10/s: 1 - e^(-10/60) = 0.1535 per 60 Hz tick.
+        /// (Being per-frame, live turns a touch faster at low frame rates: 1/6 per frame at 60 fps.)
         /// </summary>
         public static readonly Fix64 TurnRate = Fix64.FromFloat(0.1535f);
 

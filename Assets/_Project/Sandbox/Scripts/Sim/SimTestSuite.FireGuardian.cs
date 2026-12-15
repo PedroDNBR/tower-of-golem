@@ -20,6 +20,57 @@ namespace TW.Sandbox.Sim
             yield return FlameWaveGrowsAndHitsOnce();
             yield return HitWindowReopensAndUsesBakedDamage();
             yield return AttackEndsAtTheLiveExitFrame();
+            yield return FixedTrigIsAccurate();
+            yield return BossTurnsLikeTheLiveSlerp();
+        }
+
+        private static SimTestResult FixedTrigIsAccurate()
+        {
+            double worst = 0;
+            for (int i = -20; i <= 20; i++)
+            {
+                double radians = i * 0.37;
+                FixAngles.SinCos(Fix64.FromDouble(radians), out Fix64 sin, out Fix64 cos);
+                worst = Math.Max(worst, Math.Max(Math.Abs(sin.ToDouble() - Math.Sin(radians)), Math.Abs(cos.ToDouble() - Math.Cos(radians))));
+                double y = Math.Sin(radians) * 3, x = Math.Cos(radians) * 3;
+                double atan = FixAngles.Atan2(Fix64.FromDouble(y), Fix64.FromDouble(x)).ToDouble();
+                worst = Math.Max(worst, Math.Abs(atan - Math.Atan2(y, x)));
+            }
+            return new SimTestResult("Fixed-point sin, cos and atan2 are accurate", worst < 1e-6,
+                $"worst error {worst:E2} over -7.4..7.4 rad");
+        }
+
+        /// <summary>
+        /// The live boss turns by Quaternion.Slerp(rotation, target, rate): the remaining angle shrinks by
+        /// (1 - rate) every step, whatever its size. From 150 deg and from dead behind (180), the sim's angle
+        /// after n ticks must be 150 (or 180) * (1 - TurnRate)^n.
+        /// </summary>
+        private static SimTestResult BossTurnsLikeTheLiveSlerp()
+        {
+            double rate = SimConfig.TurnRate.ToDouble();
+            var detail = new System.Text.StringBuilder();
+            bool ok = true;
+
+            foreach (double startDegrees in new[] { 150.0, 180.0 })
+            {
+                double start = startDegrees * Math.PI / 180.0;
+                // Target along +Z; facing rotated away from it by the start angle.
+                var basis = new FixBasis(new FixVector3(Fix64.FromDouble(Math.Sin(start)), Fix64.Zero, Fix64.FromDouble(Math.Cos(start))));
+                var target = new FixVector3(Fix64.Zero, Fix64.Zero, Fix64.One);
+
+                double worst = 0;
+                for (int n = 1; n <= 30; n++)
+                {
+                    basis = basis.TurnToward(target, SimConfig.TurnRate);
+                    double angle = Math.Acos(Math.Max(-1, Math.Min(1, basis.Forward.Z.ToDouble()))) * 180.0 / Math.PI;
+                    double expected = startDegrees * Math.Pow(1 - rate, n);
+                    worst = Math.Max(worst, Math.Abs(angle - expected));
+                }
+                ok &= worst < 0.05;
+                detail.Append($"from {startDegrees:F0} deg: worst {worst:F4} deg off the slerp over 30 ticks; ");
+            }
+
+            return new SimTestResult("Boss turns like the live Slerp, even from dead behind", ok, detail.ToString());
         }
 
         /// <summary>
