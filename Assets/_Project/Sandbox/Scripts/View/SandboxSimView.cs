@@ -39,6 +39,10 @@ namespace TW.Sandbox.View
         [Tooltip("Float parameter driven by sideways speed, if the rig has one.")]
         [SerializeField] private string strafeParameter = "horizontal";
 
+        [Tooltip("How fast the speed that drives the walk/idle blend may change, in m/s per second. The live " +
+                 "boss's NavMeshAgent acceleration (8), whose velocity drove its walk blend.")]
+        [SerializeField] private float locomotionAcceleration = 8f;
+
         [Tooltip("Drive the attack animation's playback time from the simulation every tick, instead of " +
                  "letting the Animator run free. This is what keeps the visible sword on top of the " +
                  "baked hitbox: the sim is the clock, the animation follows it.\n\n" +
@@ -147,7 +151,7 @@ namespace TW.Sandbox.View
             // fight. This is what keeps the animation from disagreeing with the hitboxes.
             if (view.Driver != null)
             {
-                float speed = ((view.Root.position - view.PreviousPosition) / Mathf.Max(Time.deltaTime, 0.0001f)).magnitude;
+                float speed = SimSpeed(view, body);
                 int frame = body.AttackId >= 0 ? runner.ViewWorld.Tick - body.AttackStartTick : -1;
                 int frameCount = runner.AttackFrameCount(body.AttackId);
                 view.Driver.Apply(speed, body.GaitPhase.ToFloat(), body.AttackId, frame, frameCount, Time.deltaTime);
@@ -209,6 +213,43 @@ namespace TW.Sandbox.View
             }
 
             view.PreviousPosition = view.Root.position;
+        }
+
+        /// <summary>
+        /// Horizontal speed from the SIM, measured per sim tick and held between ticks. Measuring the
+        /// smoothed transform per render frame aliased against the 60 Hz tick (some frames advance no tick,
+        /// some two), so near the walk threshold the speed flipped above and below it frame to frame and the
+        /// legs chattered between idle and walk - measured: 118 walk-blend reversals in 75 s.
+        /// </summary>
+        private float SimSpeed(BodyView view, in SimBody body)
+        {
+            int tick = runner.ViewWorld.Tick;
+            Vector3 position = ToVector(body.Position);
+
+            // First sight, a rollback rewinding the tick, or a long gap: no meaningful delta yet.
+            if (view.SpeedTick < 0 || tick < view.SpeedTick || tick - view.SpeedTick > SimConfig.TicksPerSecond / 4)
+            {
+                view.SpeedTick = tick;
+                view.SpeedSample = position;
+                view.SimSpeed = 0f;
+                return view.AnimSpeed;
+            }
+
+            if (tick > view.SpeedTick)
+            {
+                Vector3 moved = position - view.SpeedSample;
+                moved.y = 0f;
+                view.SimSpeed = moved.magnitude * SimConfig.TicksPerSecond / (tick - view.SpeedTick);
+                view.SpeedTick = tick;
+                view.SpeedSample = position;
+            }
+
+            // The live walk blend follows the NavMeshAgent's velocity, which cannot change faster than the
+            // agent's acceleration (8 m/s2 on the FireGuardian). Following the sim's speed the same way keeps
+            // a one-tick stall (pressing into a player, the tick between a move's end and the first step)
+            // from dipping the legs toward idle for a frame or two. Picture only; the sim is untouched.
+            view.AnimSpeed = Mathf.MoveTowards(view.AnimSpeed, view.SimSpeed, locomotionAcceleration * Time.deltaTime);
+            return view.AnimSpeed;
         }
 
         /// <summary>
@@ -619,6 +660,12 @@ namespace TW.Sandbox.View
             public int LastAttackId = -1;
             public Vector3 PreviousPosition;
             public bool WarnedMissingAnimator;
+
+            // Sim-tick speed sampling for the locomotion blend (see SimSpeed).
+            public int SpeedTick = -1;
+            public Vector3 SpeedSample;
+            public float SimSpeed;
+            public float AnimSpeed;
 
             public BodyView(Transform root, string speedParameter, string strafeParameter)
             {

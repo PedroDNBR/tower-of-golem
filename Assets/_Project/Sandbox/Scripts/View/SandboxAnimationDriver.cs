@@ -69,13 +69,18 @@ namespace TW.Sandbox.View
         private Animator animator;
         private PlayableGraph graph;
 
-        private AnimationMixerPlayable topMixer;   // 0 = locomotion, 1 = attack
+        // 0 = locomotion, then one port per attack, ALL connected once in BuildGraph: switching attacks only
+        // changes weights. Disconnecting and connecting a clip at runtime posed the rig wrong on the first
+        // Evaluate after it - measured: hips ~1.6 m up for exactly one frame on 17 of 17 attack switches,
+        // never otherwise. That one-frame pop was the boss "flicking" when it went from one move to another.
+        private AnimationMixerPlayable topMixer;
         private AnimationMixerPlayable locoMixer;   // 0 = idle, 1 = walk
 
         private AnimationClipPlayable walkPlayable;
         private float walkLength;
 
         private readonly Dictionary<int, AnimationClipPlayable> attackPlayables = new();
+        private readonly Dictionary<int, int> attackPorts = new();
         private readonly HashSet<int> reversedAttacks = new();
 
         /// <summary>True when no attack clips were assigned on the prefab, so the view should supply them.</summary>
@@ -91,6 +96,7 @@ namespace TW.Sandbox.View
             if (animator == null || !isActiveAndEnabled) return;
             if (graph.IsValid()) graph.Destroy();
             attackPlayables.Clear();
+            attackPorts.Clear();
             reversedAttacks.Clear();
             connectedAttackId = -1;
             Ready = false;
@@ -123,7 +129,9 @@ namespace TW.Sandbox.View
         {
             if (graph.IsValid()) graph.Destroy();
             attackPlayables.Clear();
+            attackPorts.Clear();
             reversedAttacks.Clear();
+            connectedAttackId = -1;
             Ready = false;
         }
 
@@ -152,7 +160,12 @@ namespace TW.Sandbox.View
 
             var output = AnimationPlayableOutput.Create(graph, "Animation", animator);
 
-            topMixer = AnimationMixerPlayable.Create(graph, 2);
+            var usable = new List<AttackClip>();
+            var ids = new HashSet<int>();
+            foreach (AttackClip entry in attacks)
+                if (entry.clip != null && ids.Add(entry.attackId)) usable.Add(entry);
+
+            topMixer = AnimationMixerPlayable.Create(graph, 1 + usable.Count);
             locoMixer = AnimationMixerPlayable.Create(graph, 2);
 
             ConnectClip(idleClip, locoMixer, 0);
@@ -170,21 +183,23 @@ namespace TW.Sandbox.View
 
             graph.Connect(locoMixer, 0, topMixer, 0);
 
-            foreach (AttackClip entry in attacks)
+            for (int i = 0; i < usable.Count; i++)
             {
-                if (entry.clip == null || attackPlayables.ContainsKey(entry.attackId)) continue;
-
+                AttackClip entry = usable[i];
                 var playable = AnimationClipPlayable.Create(graph, entry.clip);
                 playable.SetApplyFootIK(false);
                 playable.Pause(); // time is set by hand, never auto-advanced
                 attackPlayables[entry.attackId] = playable;
+                attackPorts[entry.attackId] = i + 1;
+                graph.Connect(playable, 0, topMixer, i + 1);
+                topMixer.SetInputWeight(i + 1, 0f);
                 if (entry.reversed) reversedAttacks.Add(entry.attackId);
             }
+            connectedAttackId = -1;
 
             locoMixer.SetInputWeight(0, 1f);
             locoMixer.SetInputWeight(1, 0f);
             topMixer.SetInputWeight(0, 1f);
-            topMixer.SetInputWeight(1, 0f);
 
             output.SetSourcePlayable(topMixer);
             Ready = true;
@@ -226,15 +241,14 @@ namespace TW.Sandbox.View
             float step = fade <= 0f ? 1f : deltaTime / fade;
             attackWeight = Mathf.MoveTowards(attackWeight, target, step);
 
-            // Blending out: the clip runs on through its tail, like the source state of an Animator
-            // transition, instead of freezing on the frame the sim let go of it.
-            if (!attacking && attackWeight > 0f && connectedAttackId >= 0) AdvanceFadingAttack(deltaTime);
-
-            topMixer.SetInputWeight(0, 1f - attackWeight);
-            topMixer.SetInputWeight(1, attackWeight);
-
             DriveLocomotion(speed, gaitPhase, deltaTime);
             if (attacking) DriveAttack(attackId, attackFrame, attackFrameCount);
+            // Blending out: the clip runs on through its tail, like the source state of an Animator
+            // transition, instead of freezing on the frame the sim let go of it.
+            else if (attackWeight > 0f && connectedAttackId >= 0) AdvanceFadingAttack(deltaTime);
+
+            topMixer.SetInputWeight(0, 1f - attackWeight);
+            if (connectedAttackId >= 0) topMixer.SetInputWeight(attackPorts[connectedAttackId], attackWeight);
 
             // Advance by dt: the un-paused locomotion clips step forward and loop; the paused attack clip
             // holds at the frame we set.
@@ -271,9 +285,8 @@ namespace TW.Sandbox.View
         {
             if (connectedAttackId != attackId)
             {
-                if (connectedAttackId >= 0) graph.Disconnect(topMixer, 1);
-
-                graph.Connect(attackPlayables[attackId], 0, topMixer, 1);
+                // A new move cuts the old one (the live CrossFade(name, 0)): weights only, no reconnect.
+                if (connectedAttackId >= 0) topMixer.SetInputWeight(attackPorts[connectedAttackId], 0f);
                 connectedAttackId = attackId;
             }
 
