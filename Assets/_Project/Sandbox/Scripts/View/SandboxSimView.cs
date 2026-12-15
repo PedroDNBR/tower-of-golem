@@ -149,8 +149,18 @@ namespace TW.Sandbox.View
             {
                 float speed = ((view.Root.position - view.PreviousPosition) / Mathf.Max(Time.deltaTime, 0.0001f)).magnitude;
                 int frame = body.AttackId >= 0 ? runner.ViewWorld.Tick - body.AttackStartTick : -1;
-                view.Driver.Apply(speed, body.GaitPhase.ToFloat(), body.AttackId, frame,
-                    runner.AttackFrameCount(body.AttackId), Time.deltaTime);
+                int frameCount = runner.AttackFrameCount(body.AttackId);
+                view.Driver.Apply(speed, body.GaitPhase.ToFloat(), body.AttackId, frame, frameCount, Time.deltaTime);
+
+                // Spell glows, sword particles and the sword itself, from the clip's events at this sim frame.
+                if (view.Events != null)
+                {
+                    bool reversed = false;
+                    AnimationClip clip = frame >= 0 ? runner.AttackSourceClip(body.AttackId, out reversed) : null;
+                    float time = clip == null || frameCount <= 1 ? 0f : (float)frame / frameCount * clip.length;
+                    if (reversed) time = clip.length - time;
+                    view.Events.Apply(clip, reversed, time, body.Unarmed);
+                }
                 view.PreviousPosition = view.Root.position;
                 return;
             }
@@ -333,6 +343,20 @@ namespace TW.Sandbox.View
             foreach (Projectile mover in instance.GetComponentsInChildren<Projectile>(true)) mover.enabled = false;
             foreach (StopProjectileWhenCollide stop in instance.GetComponentsInChildren<StopProjectileWhenCollide>(true))
                 stop.enabled = false;
+
+            // A live spell prefab also deals its own damage, times itself out into the live pool and dies on
+            // contact. The sim does all of that now, so only the picture (and GrowSizeOvertime's swell, which
+            // the sim's radius mirrors) is left running.
+            foreach (DealDamageWhenTrigger dealer in instance.GetComponentsInChildren<DealDamageWhenTrigger>(true)) dealer.enabled = false;
+            foreach (DestroyOnTime timer in instance.GetComponentsInChildren<DestroyOnTime>(true)) timer.enabled = false;
+            foreach (DestroyOnContact contact in instance.GetComponentsInChildren<DestroyOnContact>(true)) contact.enabled = false;
+            foreach (Collider collider in instance.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
+            // Placed by the sim every frame: PhysX must not drag it around between frames.
+            foreach (Rigidbody rigidbody in instance.GetComponentsInChildren<Rigidbody>(true))
+            {
+                rigidbody.isKinematic = true;
+                rigidbody.useGravity = false;
+            }
         }
 
 
@@ -586,6 +610,7 @@ namespace TW.Sandbox.View
             public readonly Transform Root;
             public readonly Animator Animator;
             public readonly SandboxAnimationDriver Driver;
+            public readonly SandboxEventObjects Events;
             public readonly int SpeedHash;
             public readonly int StrafeHash;
             public readonly bool HasSpeedParameter;
@@ -607,6 +632,7 @@ namespace TW.Sandbox.View
                 // Controller-poking path below is only a fallback for prefabs that do not have one.
                 // Searched across the whole prefab so it does not matter which object it sits on.
                 Driver = Root.GetComponentInChildren<SandboxAnimationDriver>();
+                Events = Root.GetComponentInChildren<SandboxEventObjects>();
 
                 // The sim owns position, including the root motion it baked from this very clip. Leaving
                 // the Animator to also apply root motion would make two things move one object - the

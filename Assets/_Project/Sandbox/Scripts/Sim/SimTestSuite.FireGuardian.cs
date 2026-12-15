@@ -19,6 +19,40 @@ namespace TW.Sandbox.Sim
             yield return TriggerSpellHurtsWithoutPushing();
             yield return FlameWaveGrowsAndHitsOnce();
             yield return HitWindowReopensAndUsesBakedDamage();
+            yield return AttackEndsAtTheLiveExitFrame();
+        }
+
+        /// <summary>
+        /// The live boss is free again at its attack state's exit time, 0.25 s before the clip ends: the
+        /// attack (and its root motion) stops there, not at the last baked frame.
+        /// </summary>
+        private static SimTestResult AttackEndsAtTheLiveExitFrame()
+        {
+            const int frames = 60, end = 45;
+            var radii = new[] { Fix64.FromFloat(0.3f) };
+            var root = new FixVector3[frames];
+            for (int f = 0; f < frames; f++) root[f] = new FixVector3(Fix64.Zero, Fix64.Zero, Fix64.FromFloat(0.02f));
+            var table = new AttackTable(frames, radii, new FixVector3[frames], new bool[frames], root, endFrame: end);
+
+            var world = new SimWorld(21, new AttackLibrary(table));
+            int boss = world.SpawnEnemy(new FixVector3(Fix64.Zero, SimConfig.EnemyRadius, Fix64.Zero));
+            for (int i = 0; i < 30; i++) world.Step(new SimInput[1]);
+            Fix64 startZ = world.Bodies[boss].Position.Z;
+            world.StartAttack(boss, 0);
+
+            int endedAfter = -1;
+            for (int i = 1; i <= frames + 5 && endedAfter < 0; i++)
+            {
+                world.Step(new SimInput[1]);
+                if (world.Bodies[boss].AttackId < 0) endedAfter = i;
+            }
+            for (int i = 0; i < 30; i++) world.Step(new SimInput[1]);
+            double moved = (world.Bodies[boss].Position.Z - startZ).ToDouble();
+
+            return new SimTestResult("Attack ends at the live exit frame, root motion with it",
+                // Frame f is evaluated on step f + 1, so frames 0..end-1 run and step end + 1 clears it.
+                endedAfter == end + 1 && Math.Abs(moved - end * 0.02) < 0.001,
+                $"cleared on step {endedAfter} (want {end + 1}: frames 0..{end - 1} of {frames}); root motion {moved:F3} m (want {end * 0.02:F3})");
         }
 
         private static AttackOption Option(int id, float min, float max, int score, float minAngle = -180f, float maxAngle = 180f)

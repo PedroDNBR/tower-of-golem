@@ -76,6 +76,7 @@ namespace TW.Sandbox.EditorTools
                 var asset = AssetDatabase.LoadAssetAtPath<AttackTableAsset>($"{OutputFolder}/Attack_{assetName}.asset");
                 report.AppendLine($"== {stateName} <- {clip.name}{(reversed ? " (reversed)" : "")} x{speed}: " +
                                   result.Replace("\n", " | "));
+                if (asset != null) report.Append(SetEndFrame(asset, state));
                 if (asset != null) report.AppendLine("   " + Describe(asset));
                 return asset;
             }
@@ -163,6 +164,34 @@ namespace TW.Sandbox.EditorTools
                 if (evt.functionName == "SpawnAttack" && kindBySpawnName.TryGetValue(evt.stringParameter?.Trim() ?? "", out ProjectileKind kind))
                     return kind;
             return ProjectileKind.Sword; // no spawns: the kind is never read
+        }
+
+        /// <summary>
+        /// The live attack state's exit-time transition into locomotion is where its isBusy drops (the
+        /// Blend Tree's OnStateEnterBool fires as the transition starts), so that is where the sim's attack
+        /// ends. Anything baked after it would never run: reported loudly.
+        /// </summary>
+        private static string SetEndFrame(AttackTableAsset asset, AnimatorState state)
+        {
+            AnimatorStateTransition exit = null;
+            foreach (AnimatorStateTransition t in state.transitions)
+                if (t.hasExitTime && t.conditions.Length == 0) { exit = t; break; }
+
+            asset.endFrame = exit == null ? -1 : Mathf.Clamp(Mathf.RoundToInt(exit.exitTime * asset.frameCount), 1, asset.frameCount);
+            EditorUtility.SetDirty(asset);
+            AssetDatabase.SaveAssets();
+            if (exit == null) return "   no exit-time transition: the attack runs the whole clip\n";
+
+            int end = asset.endFrame;
+            var late = new StringBuilder();
+            for (int f = end; f < asset.frameCount; f++)
+                for (int sphere = 0; sphere < asset.sphereCount; sphere++)
+                    if (asset.live[f * asset.sphereCount + sphere]) { late.Append($" hitbox@{f}"); f = asset.frameCount; break; }
+            foreach (int f in asset.spawnFrames) if (f >= end) late.Append($" spawn@{f}");
+            foreach (int f in new[] { asset.disarmFrame, asset.recallFrame, asset.rearmFrame }) if (f >= end) late.Append($" weapon@{f}");
+
+            return $"   busy until frame {end}/{asset.frameCount} (exit time {exit.exitTime:F4}, blend {exit.duration} s)" +
+                   (late.Length > 0 ? $"  !! LOST AFTER EXIT:{late}" : "") + "\n";
         }
 
         private static string Describe(AttackTableAsset asset)

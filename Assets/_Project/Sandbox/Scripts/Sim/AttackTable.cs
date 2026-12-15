@@ -83,11 +83,12 @@ namespace TW.Sandbox.Sim
             int[] spawnFrames = null, ProjectileKind[] spawnKinds = null,
             FixVector3[] spawnOffsets = null, FixVector3[] spawnDirs = null,
             bool[] canStagger = null, Fix64[] damages = null,
-            int disarmFrame = -1, int recallFrame = -1, int rearmFrame = -1)
+            int disarmFrame = -1, int recallFrame = -1, int rearmFrame = -1, int endFrame = -1)
         {
             if (frameCount <= 0) throw new ArgumentOutOfRangeException(nameof(frameCount));
 
             FrameCount = frameCount;
+            EndFrame = endFrame > 0 && endFrame < frameCount ? endFrame : frameCount;
             SphereCount = radii.Length;
 
             int expected = frameCount * SphereCount;
@@ -177,7 +178,15 @@ namespace TW.Sandbox.Sim
         public bool CanRotate(int frame) =>
             canRotate == null || IsFinished(frame) || canRotate[frame];
 
-        public bool IsFinished(int frame) => frame < 0 || frame >= FrameCount;
+        /// <summary>
+        /// The attack is over at EndFrame, not at the end of the clip: the live boss's attack states exit
+        /// into locomotion at exitTime = 1 - 0.25 s / length, and that transition's start is where isBusy
+        /// drops (root motion off, recovery ticking, free to walk and pick again). The view plays the clip's
+        /// last 0.25 s as the blend out, exactly as the Animator does.
+        /// </summary>
+        public readonly int EndFrame;
+
+        public bool IsFinished(int frame) => frame < 0 || frame >= EndFrame;
 
         public bool IsLive(int frame, int sphere) =>
             !IsFinished(frame) && live[frame * SphereCount + sphere];

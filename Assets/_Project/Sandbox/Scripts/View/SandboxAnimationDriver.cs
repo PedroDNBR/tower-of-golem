@@ -54,6 +54,9 @@ namespace TW.Sandbox.View
 
         [Tooltip("Seconds to blend between locomotion and an attack.")]
         [SerializeField] private float blend = 0.08f;
+        [Tooltip("Blend back to locomotion when the sim ends an attack. The live boss's attack states all " +
+                 "exit with a 0.25 s transition, during which the clip keeps playing.")]
+        [SerializeField] private float exitBlend = 0.25f;
 
         [Header("Diagnostics")]
         [Tooltip("Log the graph lifecycle and the locomotion clock. Turn on to chase an animation that " +
@@ -219,8 +222,13 @@ namespace TW.Sandbox.View
             // Ease between locomotion and attack rather than snapping, so the blend-in the Controller used
             // to give is not lost.
             float target = attacking ? 1f : 0f;
-            float step = blend <= 0f ? 1f : deltaTime / blend;
+            float fade = attacking ? blend : exitBlend;
+            float step = fade <= 0f ? 1f : deltaTime / fade;
             attackWeight = Mathf.MoveTowards(attackWeight, target, step);
+
+            // Blending out: the clip runs on through its tail, like the source state of an Animator
+            // transition, instead of freezing on the frame the sim let go of it.
+            if (!attacking && attackWeight > 0f && connectedAttackId >= 0) AdvanceFadingAttack(deltaTime);
 
             topMixer.SetInputWeight(0, 1f - attackWeight);
             topMixer.SetInputWeight(1, attackWeight);
@@ -249,6 +257,14 @@ namespace TW.Sandbox.View
 
             locoMixer.SetInputWeight(0, 1f - walkBlend);
             locoMixer.SetInputWeight(1, walkBlend);
+        }
+
+        private void AdvanceFadingAttack(float deltaTime)
+        {
+            AnimationClipPlayable playable = attackPlayables[connectedAttackId];
+            float clipLength = playable.GetAnimationClip().length;
+            double step = reversedAttacks.Contains(connectedAttackId) ? -deltaTime : deltaTime;
+            playable.SetTime(System.Math.Clamp(playable.GetTime() + step, 0.0, clipLength));
         }
 
         private void DriveAttack(int attackId, int frame, int frameCount)

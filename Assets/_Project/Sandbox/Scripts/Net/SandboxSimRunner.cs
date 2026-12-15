@@ -89,6 +89,14 @@ namespace TW.Sandbox.Net
 
         public float AttackBlendTime(int attackId) => TableAsset(attackId)?.blendTime ?? 0.05f;
 
+        /// <summary>The clip an attack was baked from (for view-side event replay), and whether it plays backwards.</summary>
+        public AnimationClip AttackSourceClip(int attackId, out bool reversed)
+        {
+            AttackTableAsset table = TableAsset(attackId);
+            reversed = table != null && table.reversed;
+            return table != null ? table.sourceClip : null;
+        }
+
         private AttackTableAsset TableAsset(int attackId)
         {
             AttackTableAsset[] tables = EffectiveAttackTables;

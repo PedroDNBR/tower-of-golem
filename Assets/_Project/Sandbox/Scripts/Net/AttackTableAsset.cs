@@ -96,6 +96,9 @@ namespace TW.Sandbox.Net
         public int recallFrame = -1;
         [Tooltip("Frame the weapon is back in hand. -1 = never.")]
         public int rearmFrame = -1;
+        [Tooltip("Frame the attacker is free again: the live state's exit time into locomotion, where isBusy " +
+                 "drops while the clip still blends out for 0.25 s. -1 = the whole clip.")]
+        public int endFrame = -1;
 
         public AttackTable ToRuntime()
         {
@@ -172,7 +175,7 @@ namespace TW.Sandbox.Net
                 frameCount, runtimeRadii, runtimeOffsets, live, runtimeRoot, rotation,
                 runtimeHurtboxRadii, runtimeHurtboxOffsets,
                 runtimeSpawnFrames, runtimeSpawnKinds, runtimeSpawnOffsets, runtimeSpawnDirs,
-                stagger, runtimeDamages, disarmFrame, recallFrame, rearmFrame);
+                stagger, runtimeDamages, disarmFrame, recallFrame, rearmFrame, endFrame);
         }
 
         // --- Decoded accessors for editor preview; float is fine here, this never feeds the sim ---

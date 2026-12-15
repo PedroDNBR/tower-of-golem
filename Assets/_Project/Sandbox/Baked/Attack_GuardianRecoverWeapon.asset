@@ -60,3 +60,4 @@ MonoBehaviour:
   disarmFrame: -1
   recallFrame: 56
   rearmFrame: 63
+  endFrame: 118
