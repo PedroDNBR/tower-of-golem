@@ -22,6 +22,9 @@ namespace TW.Sandbox.Net
         [Tooltip("Crossfade time in seconds.")]
         public float blendTime = 0.05f;
 
+        [Tooltip("The clip plays backwards (an Animator state at speed -1). Baked that way; the view plays it so.")]
+        public bool reversed;
+
         /// <summary>
         /// The attack carries its own animation name, the way the live ActionSnapshot.anim did. Keeping
         /// it here rather than in a separate mapping means there is one source of truth: bake a clip and
@@ -74,7 +77,7 @@ namespace TW.Sandbox.Net
         [Tooltip("Frame each projectile leaves, baked from the SpawnAttack animation event.")]
         public int[] spawnFrames = Array.Empty<int>();
 
-        [Tooltip("Projectile kind per spawn, as ProjectileKind (0 Fireball, 1 Rock, 2 Sword).")]
+        [Tooltip("Projectile kind per spawn, as ProjectileKind (0 Fireball, 1 Rock, 2 Sword, 3 EnemyFireball, 4 FireWave).")]
         public int[] spawnKinds = Array.Empty<int>();
 
         /// <summary>Fix64 raw, 3 per spawn: muzzle offset in the attacker's foot+facing frame.</summary>
@@ -82,6 +85,17 @@ namespace TW.Sandbox.Net
 
         /// <summary>Fix64 raw, 3 per spawn: launch direction in the attacker's facing frame.</summary>
         public long[] spawnDirs = Array.Empty<long>();
+
+        [Header("Damage and weapon")]
+        [Tooltip("Damage per hitbox sphere (Fix64 raw), baked from the collider's DealDamageWhenTriggerEnter. " +
+                 "Empty = every sphere uses SimConfig.AttackDamage.")]
+        public long[] damages = Array.Empty<long>();
+        [Tooltip("Frame the weapon leaves the hand (the boss throws its sword). -1 = never.")]
+        public int disarmFrame = -1;
+        [Tooltip("Frame the thrown weapon is recalled (DestroyTrackedProjectile). -1 = never.")]
+        public int recallFrame = -1;
+        [Tooltip("Frame the weapon is back in hand. -1 = never.")]
+        public int rearmFrame = -1;
 
         public AttackTable ToRuntime()
         {
@@ -146,11 +160,19 @@ namespace TW.Sandbox.Net
                 }
             }
 
+            // A table baked before per-sphere damage existed uses the global AttackDamage everywhere.
+            Fix64[] runtimeDamages = null;
+            if (damages != null && damages.Length == sphereCount && sphereCount > 0)
+            {
+                runtimeDamages = new Fix64[sphereCount];
+                for (int i = 0; i < sphereCount; i++) runtimeDamages[i] = Fix64.FromRaw(damages[i]);
+            }
+
             return new AttackTable(
                 frameCount, runtimeRadii, runtimeOffsets, live, runtimeRoot, rotation,
                 runtimeHurtboxRadii, runtimeHurtboxOffsets,
                 runtimeSpawnFrames, runtimeSpawnKinds, runtimeSpawnOffsets, runtimeSpawnDirs,
-                stagger);
+                stagger, runtimeDamages, disarmFrame, recallFrame, rearmFrame);
         }
 
         // --- Decoded accessors for editor preview; float is fine here, this never feeds the sim ---

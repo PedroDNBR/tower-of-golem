@@ -300,6 +300,9 @@ namespace TW.Sandbox.View
 
             // Only scale the plain-sphere placeholders; a real rig is already the right size.
             var view = new BodyView(instance.transform, speedParameter, strafeParameter);
+
+            // A Playables rig with no hand-kept clip list gets the runner's: ids then always match the sim.
+            if (view.Driver != null && view.Driver.NeedsAttackClips) view.Driver.UseAttackClips(runner.BuildAttackClips());
             if (view.Animator == null) instance.transform.localScale = Vector3.one * body.Radius.ToFloat() * 2f;
 
             if (body.Kind == BodyKind.Player) BindPlayerCamera(instance, slot);

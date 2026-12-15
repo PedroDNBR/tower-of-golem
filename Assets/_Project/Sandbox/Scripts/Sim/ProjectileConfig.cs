@@ -30,6 +30,27 @@ namespace TW.Sandbox.Sim
         /// <summary>Ticks it survives, whether in flight or lodged, before vanishing in place.</summary>
         public int LifetimeTicks;
 
+        // ---- Behaviour ----
+        /// <summary>
+        /// Share of gravity it feels. The live Projectile script flies straight along its forward (its
+        /// "gravity" is a few degrees a second of pitch), so spells use 0; the sword keeps 1, as tuned.
+        /// </summary>
+        public Fix64 GravityScale;
+
+        /// <summary>
+        /// A kinematic trigger, like every live boss spell: no contact response at all. It damages each
+        /// player it touches once, and passes through scenery unless DestroyOnScenery.
+        /// </summary>
+        public bool IsTrigger;
+        public bool DestroyOnHit;
+        public bool DestroyOnScenery;
+
+        /// <summary>Aim the launch at the nearest player's centre; false launches along the baked muzzle direction.</summary>
+        public bool AimAtTarget;
+
+        /// <summary>Radius added per tick of flight (the flame wave grows as it travels).</summary>
+        public Fix64 RadiusGrowthPerTick;
+
         // ---- Blade (only meaningful while Sticky) ----
 
         /// <summary>
@@ -58,7 +79,7 @@ namespace TW.Sandbox.Sim
     /// </summary>
     public sealed class ProjectileLibrary
     {
-        private const int KindCount = 3;
+        private const int KindCount = 5;
 
         private readonly ProjectileConfig[] byKind = new ProjectileConfig[KindCount];
 
@@ -94,6 +115,8 @@ namespace TW.Sandbox.Sim
                 BodyEmbedDepth = SimConfig.SwordBodyEmbedDepth,
                 BladeGrip = SimConfig.LodgedBladeGrip,
                 BladeDragSamples = SimConfig.BladeDragSamples,
+                GravityScale = Fix64.One,
+                AimAtTarget = true,
             };
 
             switch (kind)
@@ -115,6 +138,28 @@ namespace TW.Sandbox.Sim
                     config.LifetimeTicks = SimConfig.SwordLifetimeTicks;
                     break;
 
+                case ProjectileKind.EnemyFireball:
+                    config.Radius = SimConfig.EnemyFireballRadius;
+                    config.InvMass = SimConfig.FireInvMass;
+                    config.Speed = SimConfig.EnemyFireballSpeed;
+                    config.Damage = SimConfig.EnemyFireballDamage;
+                    config.LifetimeTicks = SimConfig.EnemyFireballLifetimeTicks;
+                    config.GravityScale = Fix64.Zero;
+                    config.IsTrigger = true;
+                    config.DestroyOnHit = true;
+                    config.DestroyOnScenery = true;
+                    break;
+                case ProjectileKind.FireWave:
+                    config.Radius = SimConfig.FireWaveRadius;
+                    config.InvMass = SimConfig.FireInvMass;
+                    config.Speed = SimConfig.FireWaveSpeed;
+                    config.Damage = SimConfig.FireWaveDamage;
+                    config.LifetimeTicks = SimConfig.FireWaveLifetimeTicks;
+                    config.GravityScale = Fix64.Zero;
+                    config.IsTrigger = true;
+                    config.AimAtTarget = false;
+                    config.RadiusGrowthPerTick = SimConfig.FireWaveRadiusGrowthPerSecond * SimConfig.DeltaTime;
+                    break;
                 default:
                     config.Radius = SimConfig.FireRadius;
                     config.InvMass = SimConfig.FireInvMass;

@@ -113,6 +113,12 @@ namespace TW.Sandbox.Net
         // Dash stamina - read across ticks and checksummed, so it must ride the snapshot too, or the
         // client's stamina zeros every snapshot and its own dash mispredicts (dash "pulled back").
         public long DashStamina;
+        public bool Unarmed;
+        public int TargetIndex;
+        public int RetargetTimer;
+        public long ThreatTotal;
+        public long ThreatRecent;
+        public int LastThreatTick;
 
         public static NetSimBody From(int slot, in SimBody body) => new NetSimBody
         {
@@ -166,6 +172,12 @@ namespace TW.Sandbox.Net
             HurtboxId = body.HurtboxId,
             GaitPhase = body.GaitPhase.Raw,
             DashStamina = body.DashStamina.Raw,
+            Unarmed = body.Unarmed,
+            TargetIndex = body.TargetIndex,
+            RetargetTimer = body.RetargetTimer,
+            ThreatTotal = body.ThreatTotal.Raw,
+            ThreatRecent = body.ThreatRecent.Raw,
+            LastThreatTick = body.LastThreatTick,
         };
 
         public SimBody ToSim() => new SimBody
@@ -207,6 +219,12 @@ namespace TW.Sandbox.Net
             HurtboxId = HurtboxId,
             GaitPhase = Fix64.FromRaw(GaitPhase),
             DashStamina = Fix64.FromRaw(DashStamina),
+            Unarmed = Unarmed,
+            TargetIndex = TargetIndex,
+            RetargetTimer = RetargetTimer,
+            ThreatTotal = Fix64.FromRaw(ThreatTotal),
+            ThreatRecent = Fix64.FromRaw(ThreatRecent),
+            LastThreatTick = LastThreatTick,
         };
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
@@ -261,6 +279,12 @@ namespace TW.Sandbox.Net
             serializer.SerializeValue(ref HurtboxId);
             serializer.SerializeValue(ref GaitPhase);
             serializer.SerializeValue(ref DashStamina);
+            serializer.SerializeValue(ref Unarmed);
+            serializer.SerializeValue(ref TargetIndex);
+            serializer.SerializeValue(ref RetargetTimer);
+            serializer.SerializeValue(ref ThreatTotal);
+            serializer.SerializeValue(ref ThreatRecent);
+            serializer.SerializeValue(ref LastThreatTick);
         }
     }
 }

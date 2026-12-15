@@ -45,6 +45,19 @@ namespace TW.Sandbox.EditorTools
                  "Sword sticks into whatever it hits, like the boss's thrown blade.")]
         [SerializeField] private ProjectileKind spawnKind = ProjectileKind.Sword;
 
+        // The weapon leaving and returning: DisableGameObject / EnableGameObject on this object, and the
+        // DestroyTrackedProjectile recall. Baked as frames so the sim knows when the boss is unarmed.
+        [SerializeField] private string weaponObject = "SwordMesh";
+
+        // Batch-only: play the clip backwards (an Animator state at speed -1, like the live LeftSidewayDodge
+        // reusing the SidewayDodge clip), and name the asset / state other than after the clip.
+        private bool reversed;
+        private string assetNameOverride;
+        private string stateNameOverride;
+        [SerializeField] private string hideObjectEvent = "DisableGameObject";
+        [SerializeField] private string showObjectEvent = "EnableGameObject";
+        [SerializeField] private string recallEvent = "DestroyTrackedProjectile";
+
         [Tooltip("0 = derive the count from the shape, so a long thin blade gets enough spheres to be " +
                  "covered without gaps. Set a number only to force it.")]
         [SerializeField] private int spheresPerCollider;
@@ -76,6 +89,33 @@ namespace TW.Sandbox.EditorTools
         [MenuItem("TW/Sandbox/Attack Baker")]
         public static void Open() => GetWindow<AttackBaker>("Attack Baker");
 
+        /// <summary>
+        /// Bakes one clip with the window's defaults plus these settings, without opening the window. Used by
+        /// batch bakes (the FireGuardian moveset) so every clip of a rig is baked the same way, reproducibly.
+        /// </summary>
+        public static string BakeClip(GameObject rig, AnimationClip clip, ProjectileKind spawnKind,
+            float playbackSpeed = 1f, string outputFolder = null, bool reversed = false,
+            string assetName = null, string stateName = null)
+        {
+            var baker = CreateInstance<AttackBaker>();
+            try
+            {
+                baker.rigPrefab = rig;
+                baker.clip = clip;
+                baker.spawnKind = spawnKind;
+                baker.playbackSpeed = playbackSpeed;
+                baker.reversed = reversed;
+                baker.assetNameOverride = assetName;
+                baker.stateNameOverride = stateName;
+                if (!string.IsNullOrEmpty(outputFolder)) baker.outputFolder = outputFolder;
+                return baker.Bake();
+            }
+            finally
+            {
+                DestroyImmediate(baker);
+            }
+        }
+
         private void OnGUI()
         {
             scroll = EditorGUILayout.BeginScrollView(scroll);
@@ -96,6 +136,7 @@ namespace TW.Sandbox.EditorTools
             staggerDisableEvent = EditorGUILayout.TextField("Stagger-disable event", staggerDisableEvent);
             spawnEvent = EditorGUILayout.TextField("Spawn event", spawnEvent);
             spawnKind = (ProjectileKind)EditorGUILayout.EnumPopup("Spawn projectile kind", spawnKind);
+            weaponObject = EditorGUILayout.TextField("Weapon object (unarmed)", weaponObject);
             spheresPerCollider = Mathf.Max(0, EditorGUILayout.IntField("Spheres per collider (0 = auto)", spheresPerCollider));
             radiusScale = EditorGUILayout.Slider("Radius scale", radiusScale, 0.5f, 2f);
             playbackSpeed = EditorGUILayout.Slider("Playback speed", playbackSpeed, 0.25f, 3f);
@@ -193,11 +234,15 @@ namespace TW.Sandbox.EditorTools
             var canStagger = ReadStaggerWindows(frameCount, framesPerClipSecond);
             var names = new string[spheres.Count];
 
+            var damages = new long[spheres.Count];
             for (int s = 0; s < spheres.Count; s++)
             {
                 radii[s] = Fix64.FromFloat(spheres[s].Radius).Raw;
                 names[s] = spheres[s].Name;
+                damages[s] = Fix64.FromFloat(ColliderDamage(spheres[s].Source)).Raw;
             }
+
+            (int disarmFrame, int recallFrame, int rearmFrame) = ReadWeaponFrames(framesPerClipSecond, frameCount);
 
             // The attacker's body, sampled per frame the same way, so the hurtbox follows the swing.
             List<SphereDef> bodySpheres = bakeBodyHurtbox ? BuildBodySpheres(instance) : new List<SphereDef>();
@@ -213,6 +258,9 @@ namespace TW.Sandbox.EditorTools
             for (int frame = 0; frame < frameCount; frame++)
             {
                 float time = Mathf.Min(frame / framesPerClipSecond, clip.length);
+                // Event windows are read in clip time; a reversed bake is only used for event-less clips
+                // (the sideways dodge), so only the pose sampling needs flipping.
+                if (reversed) time = clip.length - time;
 
                 AnimationMode.BeginSampling();
                 AnimationMode.SampleAnimationClip(sampleTarget, clip, time);
@@ -296,7 +344,8 @@ namespace TW.Sandbox.EditorTools
 
             string result = WriteAsset(frameCount, spheres.Count, names, radii, offsets, live, rootDelta, canRotate,
                 bodySpheres.Count, hurtboxRadii, hurtboxOffsets,
-                spawnFrames, spawnKinds, spawnOffsets, spawnDirs, canStagger);
+                spawnFrames, spawnKinds, spawnOffsets, spawnDirs, canStagger,
+                damages, disarmFrame, recallFrame, rearmFrame);
 
             string bodyNote = bodySpheres.Count > 0
                 ? $" Body hurtbox: {bodySpheres.Count} spheres, per frame."
@@ -501,7 +550,14 @@ namespace TW.Sandbox.EditorTools
         {
             var windows = new Dictionary<string, List<Window>>();
 
-            foreach (AnimationEvent evt in clip.events)
+            // The live component just switches the collider on and off, so a second Enable while it is on
+            // (or a Disable while off) does nothing. The old pairing opened a fresh window per Enable and
+            // closed only the newest, which left a doubled-up Enable (RotatingSlashCloseRange,
+            // DownToUpSlash) live until the end of the clip. Walk the events in time order instead.
+            var events = new List<AnimationEvent>(clip.events);
+            events.Sort((x, y) => x.time.CompareTo(y.time));
+
+            foreach (AnimationEvent evt in events)
             {
                 bool enable = evt.functionName == enableEvent;
                 bool disable = evt.functionName == disableEvent;
@@ -521,8 +577,9 @@ namespace TW.Sandbox.EditorTools
                         windows[colliderName] = list;
                     }
 
-                    if (enable) list.Add(new Window { From = tick, To = int.MaxValue });
-                    else if (list.Count > 0) list[list.Count - 1] = new Window { From = list[list.Count - 1].From, To = tick };
+                    bool isOn = list.Count > 0 && list[list.Count - 1].To == int.MaxValue;
+                    if (enable && !isOn) list.Add(new Window { From = tick, To = int.MaxValue });
+                    else if (disable && isOn) list[list.Count - 1] = new Window { From = list[list.Count - 1].From, To = tick };
                 }
             }
 
@@ -571,6 +628,40 @@ namespace TW.Sandbox.EditorTools
             return result;
         }
 
+        /// <summary>The damage the live collider deals (its DealDamageWhenTrigger), or 0 if it has none.</summary>
+        private static float ColliderDamage(Collider collider)
+        {
+            if (collider == null) return 0f;
+            var dealer = collider.GetComponent<TW.DealDamageWhenTrigger>();
+            if (dealer == null) return 0f;
+            SerializedProperty damage = new SerializedObject(dealer).FindProperty("damage");
+            return damage != null ? damage.floatValue : 0f;
+        }
+
+        /// <summary>
+        /// First frame the weapon object is hidden, the recall, and the first frame it is shown again after
+        /// being hidden. -1 for whichever this clip does not do. RecoverWeapon only shows it, so its rearm is
+        /// still baked (from a hidden-by-an-earlier-clip weapon).
+        /// </summary>
+        private (int disarm, int recall, int rearm) ReadWeaponFrames(float framesPerClipSecond, int frameCount)
+        {
+            int disarm = -1, recall = -1, rearm = -1;
+            var events = new List<AnimationEvent>(clip.events);
+            events.Sort((x, y) => x.time.CompareTo(y.time));
+
+            foreach (AnimationEvent evt in events)
+            {
+                int frame = Mathf.Clamp(Mathf.RoundToInt(evt.time * framesPerClipSecond), 0, frameCount - 1);
+                bool onWeapon = !string.IsNullOrEmpty(weaponObject) && evt.stringParameter?.Trim() == weaponObject;
+
+                if (onWeapon && evt.functionName == hideObjectEvent && disarm < 0) disarm = frame;
+                else if (onWeapon && evt.functionName == showObjectEvent && rearm < 0) rearm = frame;
+                else if (evt.functionName == recallEvent && recall < 0) recall = frame;
+            }
+
+            return (disarm, recall, rearm);
+        }
+
         private static bool IsLive(Dictionary<string, List<Window>> windows, string colliderName, int frame)
         {
             if (!windows.TryGetValue(colliderName, out List<Window> list)) return false;
@@ -585,11 +676,13 @@ namespace TW.Sandbox.EditorTools
             int frameCount, int sphereCount, string[] names,
             long[] radii, long[] offsets, bool[] live, long[] rootDelta, bool[] canRotate,
             int hurtboxSphereCount, long[] hurtboxRadii, long[] hurtboxOffsets,
-            int[] spawnFrames, int[] spawnKinds, long[] spawnOffsets, long[] spawnDirs, bool[] canStagger)
+            int[] spawnFrames, int[] spawnKinds, long[] spawnOffsets, long[] spawnDirs, bool[] canStagger,
+            long[] damages, int disarmFrame, int recallFrame, int rearmFrame)
         {
             if (!Directory.Exists(outputFolder)) Directory.CreateDirectory(outputFolder);
 
-            string path = Path.Combine(outputFolder, $"Attack_{clip.name}.asset").Replace('\\', '/');
+            string baseName = string.IsNullOrEmpty(assetNameOverride) ? clip.name : assetNameOverride;
+            string path = Path.Combine(outputFolder, $"Attack_{baseName}.asset").Replace('\\', '/');
 
             AttackTableAsset asset = AssetDatabase.LoadAssetAtPath<AttackTableAsset>(path);
             bool isNew = asset == null;
@@ -598,7 +691,9 @@ namespace TW.Sandbox.EditorTools
             asset.sourceClip = clip;
 
             // Default the animation name to the clip's, but never stomp a manual edit on a rebake.
-            if (string.IsNullOrEmpty(asset.stateName)) asset.stateName = clip.name;
+            if (!string.IsNullOrEmpty(stateNameOverride)) asset.stateName = stateNameOverride;
+            else if (string.IsNullOrEmpty(asset.stateName)) asset.stateName = clip.name;
+            asset.reversed = reversed;
 
             asset.ticksPerSecond = SimConfig.TicksPerSecond;
             asset.frameCount = frameCount;
@@ -617,6 +712,10 @@ namespace TW.Sandbox.EditorTools
             asset.spawnKinds = spawnKinds;
             asset.spawnOffsets = spawnOffsets;
             asset.spawnDirs = spawnDirs;
+            asset.damages = damages;
+            asset.disarmFrame = disarmFrame;
+            asset.recallFrame = recallFrame;
+            asset.rearmFrame = rearmFrame;
 
             if (isNew) AssetDatabase.CreateAsset(asset, path);
             else EditorUtility.SetDirty(asset);

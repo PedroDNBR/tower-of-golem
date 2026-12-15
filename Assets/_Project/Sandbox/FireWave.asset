@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 766fd27af4d67904e88f7d12772f849d, type: 3}
+  m_Name: FireWave
+  m_EditorClassIdentifier: Assembly-CSharp::TW.Sandbox.Net.ProjectileConfigAsset
+  kind: 4
+  radius: 0.1
+  speed: 6.2
+  invMass: 12
+  restitution: 0
+  damage: 0.3
+  lifetimeSeconds: 0.6
+  sticky: 0
+  gravityScale: 0
+  trigger: 1
+  destroyOnHit: 0
+  destroyOnScenery: 0
+  aimAtTarget: 0
+  radiusGrowthPerSecond: 2.25
+  bladeLength: 3.58
+  embedDepth: 0.5
+  bodyEmbedDepth: 0.15
+  bladeGrip: 0.85
+  bladeDragSamples: 6
+  prefab: {fileID: 8799260770230056043, guid: 3686cec48403d174e95775153e2b739f, type: 3}

@@ -46,6 +46,21 @@ namespace TW.Sandbox.Net
         [Tooltip("Lodges into whatever it hits instead of bouncing off it.")]
         public bool sticky;
 
+        [Header("Behaviour")]
+        [Tooltip("Share of gravity it feels. Live spells fly straight (0); the sword was tuned with 1.")]
+        [Min(0f)] public float gravityScale = 1f;
+        [Tooltip("Kinematic trigger like the live boss spells: never pushes the ball, damages each player it " +
+                 "touches once, passes through scenery unless Destroy On Scenery.")]
+        public bool trigger;
+        [Tooltip("Trigger only: vanish on the first player it damages.")]
+        public bool destroyOnHit;
+        [Tooltip("Trigger only: vanish on touching the level.")]
+        public bool destroyOnScenery;
+        [Tooltip("Launch at the nearest player's centre. Off = along the baked muzzle direction (a sweep).")]
+        public bool aimAtTarget = true;
+        [Tooltip("Radius gained per second of flight (the flame wave grows).")]
+        [Min(0f)] public float radiusGrowthPerSecond;
+
         [Header("Blade (only used when Sticky)")]
         [Tooltip("How much projectile trails behind the TIP. This is BOTH the gameplay length and the " +
                  "distance the model is drawn pulled back, so the collision always matches the picture. " +
@@ -92,6 +107,12 @@ namespace TW.Sandbox.Net
             BodyEmbedDepth = Fix64.FromFloat(bodyEmbedDepth),
             BladeGrip = Fix64.FromFloat(bladeGrip),
             BladeDragSamples = Mathf.Max(1, bladeDragSamples),
+            GravityScale = Fix64.FromFloat(gravityScale),
+            IsTrigger = trigger,
+            DestroyOnHit = destroyOnHit,
+            DestroyOnScenery = destroyOnScenery,
+            AimAtTarget = aimAtTarget,
+            RadiusGrowthPerTick = Fix64.FromFloat(radiusGrowthPerSecond) * SimConfig.DeltaTime,
         };
 
         /// <summary>Builds the library the sim runs on. Kinds with no asset keep the built-in defaults.</summary>
@@ -123,6 +144,12 @@ namespace TW.Sandbox.Net
             bodyEmbedDepth = defaults.BodyEmbedDepth.ToFloat();
             bladeGrip = defaults.BladeGrip.ToFloat();
             bladeDragSamples = defaults.BladeDragSamples;
+            gravityScale = defaults.GravityScale.ToFloat();
+            trigger = defaults.IsTrigger;
+            destroyOnHit = defaults.DestroyOnHit;
+            destroyOnScenery = defaults.DestroyOnScenery;
+            aimAtTarget = defaults.AimAtTarget;
+            radiusGrowthPerSecond = (defaults.RadiusGrowthPerTick * Fix64.FromInt(SimConfig.TicksPerSecond)).ToFloat();
         }
     }
 }

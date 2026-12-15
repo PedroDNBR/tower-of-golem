@@ -82,7 +82,8 @@ namespace TW.Sandbox.Sim
             bool[] canRotate = null, Fix64[] hurtboxRadii = null, FixVector3[] hurtboxOffsets = null,
             int[] spawnFrames = null, ProjectileKind[] spawnKinds = null,
             FixVector3[] spawnOffsets = null, FixVector3[] spawnDirs = null,
-            bool[] canStagger = null)
+            bool[] canStagger = null, Fix64[] damages = null,
+            int disarmFrame = -1, int recallFrame = -1, int rearmFrame = -1)
         {
             if (frameCount <= 0) throw new ArgumentOutOfRangeException(nameof(frameCount));
 
@@ -104,6 +105,27 @@ namespace TW.Sandbox.Sim
             this.rootDelta = rootDelta;
             this.canRotate = canRotate;
             this.canStagger = canStagger;
+
+            if (damages != null && damages.Length != SphereCount)
+                throw new ArgumentException("damages length mismatch", nameof(damages));
+            this.damages = damages;
+            DisarmFrame = disarmFrame;
+            RecallFrame = recallFrame;
+            RearmFrame = rearmFrame;
+
+            // A hit window opens on a frame where something is live and nothing was the frame before. The
+            // live game re-enables the damage collider for each window, so OnTriggerEnter fires again and a
+            // two-window swing (UpToDownSlash) can land twice; the sim mirrors that by clearing the attack's
+            // hit mask at each opening.
+            windowOpens = new bool[frameCount];
+            bool wasLive = false;
+            for (int f = 0; f < frameCount; f++)
+            {
+                bool anyLive = false;
+                for (int sphere = 0; sphere < SphereCount && !anyLive; sphere++) anyLive = live[f * SphereCount + sphere];
+                windowOpens[f] = anyLive && !wasLive;
+                wasLive = anyLive;
+            }
 
             HurtboxSphereCount = hurtboxRadii?.Length ?? 0;
             if (HurtboxSphereCount > 0)
@@ -130,6 +152,22 @@ namespace TW.Sandbox.Sim
                 this.spawnDirs = spawnDirs;
             }
         }
+
+        private readonly Fix64[] damages;
+        private readonly bool[] windowOpens;
+
+        /// <summary>Damage this hitbox sphere deals, baked from its live DealDamageWhenTriggerEnter; 0 = unset.</summary>
+        public Fix64 Damage(int sphere) => damages == null ? Fix64.Zero : damages[sphere];
+
+        /// <summary>True on the first frame of each hit window (see the constructor).</summary>
+        public bool OpensHitWindow(int frame) => !IsFinished(frame) && windowOpens[frame];
+
+        /// <summary>
+        /// Frames the attacker's weapon leaves its hand, its thrown blade is recalled, and the weapon is back
+        /// (baked from the DisableGameObject / DestroyTrackedProjectile / EnableGameObject events on the
+        /// weapon mesh). -1 = this attack does not do it.
+        /// </summary>
+        public readonly int DisarmFrame, RecallFrame, RearmFrame;
 
         public FixVector3 HurtboxOffset(int frame, int sphere) => hurtboxOffsets[frame * HurtboxSphereCount + sphere];
 

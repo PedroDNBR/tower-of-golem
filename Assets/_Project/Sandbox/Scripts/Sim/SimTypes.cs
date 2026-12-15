@@ -20,6 +20,12 @@ namespace TW.Sandbox.Sim
         Fireball = 0,
         Rock = 1,
         Sword = 2,
+
+        /// <summary>The boss's ThrowSpell fireball (live pool id FireBallProjectile): a trigger, not a body.</summary>
+        EnemyFireball = 3,
+
+        /// <summary>The boss's flame wave (live FireWaveProjectile): a short-lived trigger that grows as it goes.</summary>
+        FireWave = 4,
     }
 
     /// <summary>Mirrors the live PlayerMovement.isRoundScenario split.</summary>
@@ -162,6 +168,24 @@ namespace TW.Sandbox.Sim
 
         /// <summary>Ticks of stagger stun left. While > 0 the enemy is interrupted and does nothing.</summary>
         public int StaggerTimer;
+
+        /// <summary>The boss threw its weapon and has not got it back yet (the live Boss with every
+        /// weaponsTransform disabled). Set and cleared by its attack tables' disarm / rearm frames; while it
+        /// holds, the brain only plays the recover-weapon attack, like the live UnarmedState.</summary>
+        public bool Unarmed;
+
+        /// <summary>Body slot this enemy is after (the live currentPlayerInsight), or -1. Kept once acquired,
+        /// as live keeps it however far the player goes; only the threat retarget or the target dying moves it.</summary>
+        public int TargetIndex;
+
+        /// <summary>Ticks until the next threat retarget (the live Boss re-picks its target every 3 s).</summary>
+        public int RetargetTimer;
+
+        // --- Threat this PLAYER has built against the enemies (the live BaseAI.threatTable entry). Stored on
+        // the player, not per enemy pair: one boss per fight, and a per-pair table would not fit a body. ---
+        public Fix64 ThreatTotal;
+        public Fix64 ThreatRecent;
+        public int LastThreatTick;
 
         /// <summary>Baked body shape, or -1 to use the single Radius sphere.</summary>
         public int HurtboxId;
@@ -383,6 +407,24 @@ namespace TW.Sandbox.Sim
         public static readonly Fix64 FireRestitution = Fix64.FromFloat(0.1f);
         public static readonly Fix64 FireSpeed = Fix64.FromFloat(30f);
 
+        // Boss spells, from the live prefabs (FireBallSpell, FireWaveProjectile). Both are kinematic triggers
+        // in the original: they never push the ball, they only deal damage on touch.
+        // Fireball: 0.5 m, 30 m/s, 6 s, destroyed on hit or on scenery. Its damage is 1 on contact plus 1 from
+        // the explosion it spawns when destroyed; the parity probe saw exactly two -1 ticks per ThrowSpell,
+        // so the sim deals the 2 on contact.
+        public static readonly Fix64 EnemyFireballRadius = Fix64.FromFloat(0.5f);
+        public static readonly Fix64 EnemyFireballSpeed = Fix64.FromFloat(30f);
+        public static readonly Fix64 EnemyFireballDamage = Fix64.FromFloat(2f);
+        public const int EnemyFireballLifetimeTicks = TicksPerSecond * 6;
+
+        // Flame wave: GrowSizeOvertime scales a 0.5 m sphere from 0.2 by +4.5 per second, so its radius
+        // goes 0.1 m -> 1.45 m over its 0.6 s life (DestroyOnTime); 6.2 m/s; 0.3 damage per wave touched.
+        public static readonly Fix64 FireWaveRadius = Fix64.FromFloat(0.1f);
+        public static readonly Fix64 FireWaveRadiusGrowthPerSecond = Fix64.FromFloat(2.25f);
+        public static readonly Fix64 FireWaveSpeed = Fix64.FromFloat(6.2f);
+        public static readonly Fix64 FireWaveDamage = Fix64.FromFloat(0.3f);
+        public const int FireWaveLifetimeTicks = 36;
+
         /// <summary>Thrown sword: live prefab speed 75. Sticks into whoever it hits.</summary>
         /// <summary>Measured: the blade's cross-section is 0.38 thick by 1.00 wide, so a sphere for it sits
         /// between half the thickness (0.19) and half the width (0.50). Split the difference.</summary>
@@ -470,14 +512,35 @@ namespace TW.Sandbox.Sim
         /// </summary>
         public static readonly Fix64 MuzzleHeight = Fix64.FromFloat(1.1f);
 
+        // Threat, from the live BaseAI constants: score = total * 1.5 + recent * 2 (if hit within 5 s)
+        // + max(0, 15 - distance) + jitter in [0, 2), re-picked every 3 s; recent damage fades 0.2 a second.
+        public static readonly Fix64 ThreatDecayPerSecond = Fix64.FromFloat(0.2f);
+        public static readonly Fix64 ThreatTotalWeight = Fix64.FromFloat(1.5f);
+        public static readonly Fix64 ThreatRecentWeight = Fix64.FromInt(2);
+        public const int ThreatRecentWindowTicks = TicksPerSecond * 5;
+        public static readonly Fix64 ThreatProximityRange = Fix64.FromInt(15);
+        public static readonly Fix64 ThreatJitter = Fix64.FromInt(2);
+        public const int RetargetIntervalTicks = TicksPerSecond * 3;
+
+        /// <summary>Seeds the enemy stream when the brain draws first (weighted pick, threat jitter).</summary>
+        public const uint EnemyBrainSeed = 0x5EED1E55u;
+
         public static readonly Fix64 EnemyRadius = Fix64.FromFloat(0.8f);
         public static readonly Fix64 EnemyRestitution = Fix64.FromFloat(0.4f);
 
-        /// <summary>How hard a landed attack hitbox shoves the player, along the attacker's facing.</summary>
-        public static readonly Fix64 AttackKnockback = Fix64.FromFloat(9f);
+        /// <summary>
+        /// How hard a landed attack hitbox shoves the player, along the attacker's facing. 0 = the original:
+        /// the live DealDamageWhenTriggerEnter only deals damage, it applies no force, and the parity probe saw
+        /// the ball sit still through the HeavyStep hits. The ball still gets pushed by the boss's BODY.
+        /// </summary>
+        public static readonly Fix64 AttackKnockback = Fix64.Zero;
 
-        /// <summary>How fast a boss turns toward its target, per tick, as an nlerp weight.</summary>
-        public static readonly Fix64 TurnRate = Fix64.FromFloat(0.08f);
+        /// <summary>
+        /// How fast a boss turns toward its target, per tick, as an nlerp weight. The live BaseAI slerps
+        /// by Time.deltaTime * rotationSpeed (10) every frame, an exponential approach at ~10/s, which is
+        /// 1 - e^(-10/60) = 0.1535 per 60 Hz tick.
+        /// </summary>
+        public static readonly Fix64 TurnRate = Fix64.FromFloat(0.1535f);
 
         /// <summary>Enemy considers itself "at" its move target within this distance, to stop jittering on it.</summary>
         public static readonly Fix64 EnemyArriveDistance = Fix64.FromFloat(0.1f);

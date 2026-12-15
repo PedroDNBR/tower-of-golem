@@ -143,6 +143,7 @@ namespace TW.Sandbox.Sim
                 Lifetime = -1,
                 AttackId = -1,
                 AttachedTo = -1,
+                TargetIndex = -1,
                 Health = SimConfig.EnemyMaxHealth,
                 MaxHealth = SimConfig.EnemyMaxHealth,
             });
@@ -207,6 +208,8 @@ namespace TW.Sandbox.Sim
 
             ApplyTraction();
             ClampPlayerSpin();
+            GrowProjectiles();
+            DecayThreat();
 
             EvaluateAttacks();
             FollowAttachments();
@@ -274,6 +277,11 @@ namespace TW.Sandbox.Sim
                 // Root motion is baked too, so animation-driven movement stays deterministic.
                 attacker.Position += basis.TransformDirection(table.RootDelta(frame));
 
+                // The weapon leaving and coming back is baked from the animation events as well.
+                if (frame == table.DisarmFrame) attacker.Unarmed = true;
+                if (frame == table.RecallFrame) RecallThrownWeapons(i);
+                if (frame == table.RearmFrame) attacker.Unarmed = false;
+
                 ApplyAttackHitboxes(i, table, frame, basis);
                 ApplyAttackSpawns(i, table, frame, basis);
             }
@@ -307,8 +315,18 @@ namespace TW.Sandbox.Sim
                 // fully synced and IS the centre, so a full-3D aim at it pitches DOWN through the middle -
                 // from a tall boss's raised (~4 m) hand - instead of grazing the top and missing. SpawnDir
                 // stays baked in the asset for a later authored-spread pass (fans, projectile + melee).
-                int target = NearestPlayer(position);
-                FixVector3 aim = target >= 0 ? Bodies[target].Position - position : FixVector3.Zero;
+                // A sweeping spell (the flame wave) instead leaves along the baked muzzle direction, so the
+                // fan follows the hand through the animation exactly as the live spawner's origin did.
+                FixVector3 aim;
+                if (Projectiles.Get(table.SpawnKind(s)).AimAtTarget)
+                {
+                    int target = NearestPlayer(position);
+                    aim = target >= 0 ? Bodies[target].Position - position : FixVector3.Zero;
+                }
+                else
+                {
+                    aim = basis.TransformDirection(table.SpawnDir(s));
+                }
                 // No player (or aim collapses to zero): fall back to the boss's facing, which is turned
                 // toward the target anyway, so the sword still leaves forward rather than backward.
                 FixVector3 dir = aim.SqrMagnitude == Fix64.Zero ? basis.Forward : aim.Normalized;
@@ -348,6 +366,9 @@ namespace TW.Sandbox.Sim
             // frame the baker recorded them in. The body Position is the sphere centre, one radius up.
             FixVector3 footPoint = FootPoint(Bodies[attackerIndex]);
 
+            // Each new hit window may land again, like the live collider being re-enabled.
+            if (table.OpensHitWindow(frame)) Bodies[attackerIndex].AttackHitMask = 0;
+
             for (int sphere = 0; sphere < table.SphereCount; sphere++)
             {
                 if (!table.IsLive(frame, sphere)) continue;
@@ -370,7 +391,10 @@ namespace TW.Sandbox.Sim
 
                     Bodies[attackerIndex].AttackHitMask |= bit;
                     ApplyAttackHit(ref target, center, basis);
-                    DealDamage(t, SimConfig.AttackDamage);
+
+                    // The damage of the live collider this sphere came from (sword 30, trample 20, kick 15).
+                    Fix64 damage = table.Damage(sphere);
+                    DealDamage(t, damage > Fix64.Zero ? damage : SimConfig.AttackDamage);
                 }
             }
         }
@@ -686,7 +710,10 @@ namespace TW.Sandbox.Sim
                 // A stuck sword rides its host (or sits frozen in scenery); no motion to integrate.
                 if (body.AttachedTo >= 0 || body.StuckToWorld) continue;
 
-                body.Velocity += new FixVector3(Fix64.Zero, SimConfig.Gravity * delta, Fix64.Zero);
+                Fix64 gravity = body.Kind == BodyKind.Projectile
+                    ? SimConfig.Gravity * Projectiles.Get(body.ProjectileKind).GravityScale
+                    : SimConfig.Gravity;
+                body.Velocity += new FixVector3(Fix64.Zero, gravity * delta, Fix64.Zero);
 
                 body.Velocity *= linearFactor;
                 body.AngularVelocity *= angularFactor;
@@ -816,6 +843,13 @@ namespace TW.Sandbox.Sim
 
             // Something already lodged in a host must not keep colliding with it.
             if (a.AttachedTo == ib || b.AttachedTo == ia) return;
+
+            // Boss spells are triggers: they touch, they hurt, they never push.
+            if (IsTrigger(a) || IsTrigger(b))
+            {
+                ResolveTrigger(ia, ib);
+                return;
+            }
 
             // A blade frozen in scenery cannot be moved, but it is not nothing: the length standing proud
             // of the surface is an obstacle to roll into.
@@ -952,7 +986,9 @@ namespace TW.Sandbox.Sim
             if (closingSpeed < SimConfig.RamMinSpeed) return;
 
             Bodies[ownerIndex].DamagedByMask |= bit;
-            DealDamage(ownerIndex, (closingSpeed - SimConfig.RamMinSpeed) * SimConfig.RamDamagePerSpeed);
+            Fix64 damage = (closingSpeed - SimConfig.RamMinSpeed) * SimConfig.RamDamagePerSpeed;
+            DealDamage(ownerIndex, damage);
+            RegisterThreat(moverIndex, damage);
         }
 
         /// <summary>
@@ -991,6 +1027,7 @@ namespace TW.Sandbox.Sim
 
             Fix64 damage = (closingSpeed - SimConfig.RamMinSpeed) * SimConfig.RamDamagePerSpeed;
             DealDamage(victim, damage);
+            RegisterThreat(attacker, damage);
         }
 
         /// <summary>Applies damage and deactivates the body when it runs out. No-op if it has no health.</summary>
@@ -1283,6 +1320,14 @@ namespace TW.Sandbox.Sim
                 if (body.StuckToWorld) continue; // already lodged in scenery, frozen - do not re-resolve
                 if (body.AttachedTo >= 0) continue; // riding a host; the host does its own collision
 
+                // A trigger spell passes through the level, or vanishes on it if it is the kind that does.
+                if (IsTrigger(body))
+                {
+                    if (Projectiles.Get(body.ProjectileKind).DestroyOnScenery && TouchesScenery(body))
+                        body.Active = false;
+                    continue;
+                }
+
                 if (Mesh != null) ResolveMesh(ref body);
                 else
                 {
@@ -1515,6 +1560,101 @@ namespace TW.Sandbox.Sim
             }
         }
 
+        private bool IsTrigger(in SimBody body) =>
+            body.Kind == BodyKind.Projectile && Projectiles.Get(body.ProjectileKind).IsTrigger;
+
+        /// <summary>
+        /// A trigger spell touching a player: damage once per spell per player, like the live
+        /// DealDamageWhenTriggerEnter (OnTriggerEnter fires once while the ball stays inside). Spells never
+        /// hurt enemies (the live canDamageOrigin / ignoreOrigin) nor interact with other projectiles.
+        /// </summary>
+        private void ResolveTrigger(int ia, int ib)
+        {
+            bool aTrigger = IsTrigger(Bodies[ia]);
+            if (aTrigger && IsTrigger(Bodies[ib])) return;
+
+            int spell = aTrigger ? ia : ib;
+            int victim = aTrigger ? ib : ia;
+            if (Bodies[victim].Kind != BodyKind.Player) return;
+
+            ref SimBody s = ref Bodies[spell];
+            Fix64 reach = s.Radius + Bodies[victim].Radius;
+            if ((Bodies[victim].Position - s.Position).SqrMagnitude >= reach * reach) return;
+
+            ulong bit = 1UL << (victim & 63);
+            if ((s.AttackHitMask & bit) != 0) return;
+            s.AttackHitMask |= bit;
+
+            ProjectileConfig config = Projectiles.Get(s.ProjectileKind);
+            DealDamage(victim, config.Damage);
+            if (config.DestroyOnHit) s.Active = false;
+        }
+
+        private bool TouchesScenery(in SimBody body)
+        {
+            if (Mesh == null)
+                return body.Position.Y - body.Radius <= SimConfig.GroundY ||
+                       body.Position.Flat.Magnitude + body.Radius >= SimConfig.ArenaRadius;
+
+            int count = Mesh.GatherCandidates(body.Position, body.Radius, meshCandidates);
+            for (int k = 0; k < count; k++)
+                if (Mesh.SphereContact(meshCandidates[k], body.Position, body.Radius, out _, out _)) return true;
+            return false;
+        }
+
+        /// <summary>The flame wave widens as it travels (the live GrowSizeOvertime).</summary>
+        private void GrowProjectiles()
+        {
+            for (int i = 0; i < Bodies.Length; i++)
+            {
+                ref SimBody body = ref Bodies[i];
+                if (!body.Active || body.Kind != BodyKind.Projectile || body.AttachedTo >= 0) continue;
+
+                Fix64 growth = Projectiles.Get(body.ProjectileKind).RadiusGrowthPerTick;
+                if (growth > Fix64.Zero) body.Radius += growth;
+            }
+        }
+
+        /// <summary>
+        /// The boss calls its thrown sword back (the live DestroyTrackedProjectile): every sticky projectile
+        /// it threw vanishes, in flight, lodged in a player, or stuck in the floor.
+        /// </summary>
+        private void RecallThrownWeapons(int ownerIndex)
+        {
+            for (int i = 0; i < Bodies.Length; i++)
+            {
+                ref SimBody body = ref Bodies[i];
+                if (!body.Active || body.Kind != BodyKind.Projectile || !body.Sticky || body.Owner != ownerIndex) continue;
+                Detach(ref body);
+            }
+        }
+
+        /// <summary>
+        /// A player hurt an enemy: book it in the player's threat (the live BaseAI.RegisterDamage), which the
+        /// boss reads when it re-picks its target.
+        /// </summary>
+        private void RegisterThreat(int playerIndex, Fix64 damage)
+        {
+            ref SimBody player = ref Bodies[playerIndex];
+            if (player.Kind != BodyKind.Player || damage <= Fix64.Zero) return;
+
+            player.ThreatTotal += damage;
+            player.ThreatRecent += damage;
+            player.LastThreatTick = Tick;
+        }
+
+        /// <summary>Recent threat fades at the live ThreatDecayRate (0.2 a second).</summary>
+        private void DecayThreat()
+        {
+            Fix64 decay = SimConfig.ThreatDecayPerSecond * SimConfig.DeltaTime;
+            for (int i = 0; i < Bodies.Length; i++)
+            {
+                ref SimBody body = ref Bodies[i];
+                if (!body.Active || body.Kind != BodyKind.Player || body.ThreatRecent == Fix64.Zero) continue;
+                body.ThreatRecent = Fix64.Max(Fix64.Zero, body.ThreatRecent - decay);
+            }
+        }
+
         private void ExpireBodies()
         {
             for (int i = 0; i < Bodies.Length; i++)
@@ -1664,6 +1804,12 @@ namespace TW.Sandbox.Sim
                 Mix(ref hash, (ulong)body.HurtboxId);
                 Mix(ref hash, (ulong)body.GaitPhase.Raw);
                 Mix(ref hash, (ulong)body.DashStamina.Raw);
+                Mix(ref hash, body.Unarmed ? 1UL : 0UL);
+                Mix(ref hash, (ulong)(long)body.TargetIndex);
+                Mix(ref hash, (ulong)(long)body.RetargetTimer);
+                Mix(ref hash, (ulong)body.ThreatTotal.Raw);
+                Mix(ref hash, (ulong)body.ThreatRecent.Raw);
+                Mix(ref hash, (ulong)(long)body.LastThreatTick);
             }
 
             return hash;

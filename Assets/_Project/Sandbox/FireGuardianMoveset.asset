@@ -1,0 +1,116 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8b3b27e9d74dc224ab325b92e71444ca, type: 3}
+  m_Name: FireGuardianMoveset
+  m_EditorClassIdentifier: Assembly-CSharp::TW.Sandbox.Net.EnemyMovesetAsset
+  moves:
+  - name: ComboRotatingSlashCloseRangeMagicCast
+    attack: {fileID: 11400000, guid: 4bd8eba2a64eb2a4b984f1e278fc540b, type: 2}
+    score: 2
+    recoverySeconds: 2
+    minDistance: 0.2
+    maxDistance: 4
+    minAngle: -50
+    maxAngle: 50
+  - name: DownToUpSlash
+    attack: {fileID: 11400000, guid: 5171ea1aae2802645b91634ac0811042, type: 2}
+    score: 3
+    recoverySeconds: 0.25
+    minDistance: 0.5
+    maxDistance: 6
+    minAngle: -35
+    maxAngle: 35
+  - name: HeavyStep
+    attack: {fileID: 11400000, guid: 49b963dc7789251439d72fae46207e40, type: 2}
+    score: 9
+    recoverySeconds: 0.5
+    minDistance: 0
+    maxDistance: 4
+    minAngle: -35
+    maxAngle: 35
+  - name: Kick
+    attack: {fileID: 11400000, guid: 0afa79b9165cedb4f9886534b66ce3cb, type: 2}
+    score: 8
+    recoverySeconds: 0.75
+    minDistance: 0
+    maxDistance: 4
+    minAngle: -35
+    maxAngle: 35
+  - name: RotatingSlashCloseRange
+    attack: {fileID: 11400000, guid: 000b38693548eaf47b57d5683113fe80, type: 2}
+    score: 4
+    recoverySeconds: 0.25
+    minDistance: 0.2
+    maxDistance: 2
+    minAngle: -50
+    maxAngle: 50
+  - name: UpToDownSlash
+    attack: {fileID: 11400000, guid: cdd28bbca004a0740b4001b74249b653, type: 2}
+    score: 6
+    recoverySeconds: 1.1
+    minDistance: 4
+    maxDistance: 7
+    minAngle: -35
+    maxAngle: 35
+  - name: ThrowSpell
+    attack: {fileID: 11400000, guid: e0307b865f4a2f84b970bf624e60de09, type: 2}
+    score: 4
+    recoverySeconds: 2.4
+    minDistance: 4
+    maxDistance: 12
+    minAngle: -35
+    maxAngle: 35
+  - name: ThrowSword
+    attack: {fileID: 11400000, guid: 18f760066f592654d9f8fe864b02d23d, type: 2}
+    score: 2
+    recoverySeconds: 1.8
+    minDistance: 6
+    maxDistance: 20
+    minAngle: -35
+    maxAngle: 35
+  - name: StepBack
+    attack: {fileID: 11400000, guid: 52ae733c1251947498ff0c50671089a4, type: 2}
+    score: 5
+    recoverySeconds: 0.2
+    minDistance: 0
+    maxDistance: 5
+    minAngle: -35
+    maxAngle: 35
+  - name: RightSidewayDodge
+    attack: {fileID: 11400000, guid: 3b048dfe8007e5b4ab8dbbbee82eed59, type: 2}
+    score: 4
+    recoverySeconds: 0.2
+    minDistance: 0
+    maxDistance: 8
+    minAngle: -35
+    maxAngle: 35
+  - name: LeftSidewayDodge
+    attack: {fileID: 11400000, guid: 748476a1ebb4e7841b480cbecb83a9d3, type: 2}
+    score: 4
+    recoverySeconds: 0.2
+    minDistance: 0
+    maxDistance: 8
+    minAngle: -35
+    maxAngle: 35
+  - name: StepBackAndThrowFlames
+    attack: {fileID: 11400000, guid: 3dc32fc617f952a409a056f819658732, type: 2}
+    score: 4
+    recoverySeconds: 0.4
+    minDistance: 0
+    maxDistance: 5
+    minAngle: -35
+    maxAngle: 35
+  recoverWeapon: {fileID: 11400000, guid: 4994c7214970b3f4fa7ca35a93ed72d4, type: 2}
+  walkSpeed: 2
+  sightRange: 10
+  stoppingDistance: 0
+  threatRetarget: 1

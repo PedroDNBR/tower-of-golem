@@ -37,6 +37,21 @@ namespace TW.Sandbox.Sim
         public Fix64 MinRange;
         public Fix64 MaxRange;
         public int CooldownTicks;
+
+        /// <summary>
+        /// Weight in the live weighted-random pick (ActionSnapshot.score). Only read when the archetype's
+        /// WeightedMoveset is on; 0 never picks it.
+        /// </summary>
+        public int Score;
+
+        /// <summary>
+        /// Facing window, as cosines of the live ActionSnapshot min/max angle (precomputed once, no trig per
+        /// tick): the target qualifies when cos(angle to target) lies in [MaxAngleCos, MinAngleCos]. Unused
+        /// unless HasAngleWindow.
+        /// </summary>
+        public bool HasAngleWindow;
+        public Fix64 MaxAngleCos;
+        public Fix64 MinAngleCos;
     }
 
     /// <summary>Tuning for one enemy family. What used to be a subclass is now a row of numbers.</summary>
@@ -62,12 +77,30 @@ namespace TW.Sandbox.Sim
         /// <summary>The attacks this enemy can choose from, by distance. Empty = never attacks.</summary>
         public AttackOption[] Moveset;
 
+        /// <summary>
+        /// Pick like the live BaseAI.GetAction: a weighted-random draw by Score over every option whose
+        /// distance AND facing window fit. Off = the old first-match-by-range pick.
+        /// </summary>
+        public bool WeightedMoveset;
+
+        /// <summary>
+        /// Keep a target once acquired, however far it goes (the live currentPlayerInsight), instead of
+        /// re-taking the nearest player in sight every tick. With ThreatRetarget it is re-picked every 3 s by
+        /// threat, like the live Boss.
+        /// </summary>
+        public bool KeepsTarget;
+        public bool ThreatRetarget;
+
+        /// <summary>Attack played while Unarmed (the live UnarmedState's RecoverWeapon), or -1.</summary>
+        public int RecoverWeaponAttackId;
+
         public static EnemyArchetype Melee => new EnemyArchetype
         {
             Kind = EnemyArchetypeKind.Melee,
             MoveSpeed = Fix64.FromFloat(3.5f),
             SightRange = Fix64.FromFloat(12f),
             PreferredRange = Fix64.FromFloat(1.6f), // inside the [0, 2.2] band with tolerance to spare
+            RecoverWeaponAttackId = -1,
             Moveset = new[]
             {
                 new AttackOption { AttackId = 0, MinRange = Fix64.Zero, MaxRange = Fix64.FromFloat(2.2f),
@@ -81,6 +114,7 @@ namespace TW.Sandbox.Sim
             MoveSpeed = Fix64.FromFloat(6.5f),
             SightRange = Fix64.FromFloat(14f),
             PreferredRange = Fix64.FromFloat(1.2f), // inside the [0, 1.8] band with tolerance to spare
+            RecoverWeaponAttackId = -1,
             Moveset = new[]
             {
                 new AttackOption { AttackId = 0, MinRange = Fix64.Zero, MaxRange = Fix64.FromFloat(1.8f),
@@ -94,6 +128,7 @@ namespace TW.Sandbox.Sim
             MoveSpeed = Fix64.FromFloat(3f),
             SightRange = Fix64.FromFloat(16f),
             PreferredRange = Fix64.FromInt(8), // keeps its distance
+            RecoverWeaponAttackId = -1,
             Moveset = new[]
             {
                 new AttackOption { AttackId = 0, MinRange = Fix64.FromInt(5), MaxRange = Fix64.FromInt(12),
@@ -107,6 +142,7 @@ namespace TW.Sandbox.Sim
             MoveSpeed = Fix64.FromFloat(4f),
             SightRange = Fix64.FromFloat(8f),
             PreferredRange = Fix64.Zero,
+            RecoverWeaponAttackId = -1,
             Moveset = System.Array.Empty<AttackOption>(), // never attacks
         };
 
@@ -122,6 +158,7 @@ namespace TW.Sandbox.Sim
             MoveSpeed = Fix64.FromFloat(3f),
             SightRange = Fix64.FromFloat(18f),
             PreferredRange = Fix64.FromInt(7),
+            RecoverWeaponAttackId = -1,
             Moveset = new[]
             {
                 new AttackOption { AttackId = 1, MinRange = Fix64.FromInt(4), MaxRange = Fix64.FromInt(14),
@@ -186,7 +223,7 @@ namespace TW.Sandbox.Sim
                 return EnemyIntent.None;
             }
 
-            int target = FindTarget(world, self.Position);
+            int target = Archetype.KeepsTarget ? ResolveKeptTarget(world, ref self) : FindTarget(world, self.Position);
 
             return Archetype.Kind == EnemyArchetypeKind.Citizen
                 ? ThinkCitizen(world, ref self, target, wander)
@@ -220,9 +257,22 @@ namespace TW.Sandbox.Sim
             // Pick whatever attack fits the current distance (first match in the moveset). This is what
             // makes style a preference: a cornered ranged enemy finds its short-range attack valid and
             // defends with it; a melee enemy at a distance finds only its poke valid, if it has one.
+            // Weaponless (the sword was thrown and the swing that brings it back never finished): fetch a
+            // new one before anything else, like the live UnarmedState. Live gates this on actionFlag, which
+            // only FollowPlayerState clears - so a boss staggered mid-throw stayed unarmed forever. Here the
+            // recovery gap still counts down while unarmed, so it always comes back.
+            if (self.Unarmed && Archetype.RecoverWeaponAttackId >= 0)
+            {
+                if (self.AttackCooldown > 0) return FaceOnly(targetPos);
+                self.AiState = EnemyState.Attacking;
+                return Attack(Archetype.RecoverWeaponAttackId, targetPos);
+            }
+
             if (self.AttackCooldown == 0)
             {
-                int option = SelectAttack(distance);
+                int option = Archetype.WeightedMoveset
+                    ? SelectWeighted(world, self, targetPos, distance)
+                    : SelectAttack(distance);
                 if (option >= 0)
                 {
                     self.AiState = EnemyState.Attacking;
@@ -263,6 +313,106 @@ namespace TW.Sandbox.Sim
             }
 
             return -1;
+        }
+
+        /// <summary>
+        /// The live BaseAI.GetAction: total the scores of the options whose distance and facing windows fit,
+        /// roll an integer in [0, total] - inclusive, so a roll of exactly total picks nothing this tick, as
+        /// live - and walk the options until the running score passes the roll. The roll comes from the
+        /// world's enemy stream, so every peer replaying this tick draws the same action.
+        /// </summary>
+        private int SelectWeighted(SimWorld world, in SimBody self, FixVector3 targetPos, Fix64 distance)
+        {
+            AttackOption[] moveset = Archetype.Moveset;
+            if (moveset == null || moveset.Length == 0) return -1;
+
+            FixVector3 toTarget = (targetPos - self.Position).Flat;
+            FixVector3 facing = self.Facing.Flat;
+            Fix64 cos = toTarget.SqrMagnitude == Fix64.Zero || facing.SqrMagnitude == Fix64.Zero
+                ? Fix64.One
+                : FixVector3.Dot(facing.Normalized, toTarget.Normalized);
+
+            int total = 0;
+            for (int i = 0; i < moveset.Length; i++)
+                if (Fits(moveset[i], distance, cos)) total += moveset[i].Score;
+            if (total <= 0) return -1;
+
+            if (world.EnemyRandomUnseeded) world.SeedEnemyRandom(SimConfig.EnemyBrainSeed);
+            int roll = (int)(world.NextEnemyRandom() % (uint)(total + 1));
+
+            int accumulated = 0;
+            for (int i = 0; i < moveset.Length; i++)
+            {
+                if (moveset[i].Score <= 0 || !Fits(moveset[i], distance, cos)) continue;
+                accumulated += moveset[i].Score;
+                if (accumulated > roll) return i;
+            }
+            return -1;
+        }
+
+        private static bool Fits(in AttackOption option, Fix64 distance, Fix64 cos)
+        {
+            if (option.AttackId < 0 || distance < option.MinRange || distance > option.MaxRange) return false;
+            if (!option.HasAngleWindow) return true;
+            return cos >= option.MaxAngleCos && cos <= option.MinAngleCos;
+        }
+
+        /// <summary>
+        /// The live target rules: keep the current target while it lives; with none, take the nearest player
+        /// in sight; and every 3 s re-pick by threat among the players that have hurt it (none have = keep).
+        /// </summary>
+        private int ResolveKeptTarget(SimWorld world, ref SimBody self)
+        {
+            if (self.TargetIndex >= 0 && !IsLivePlayer(world, self.TargetIndex)) self.TargetIndex = -1;
+            if (self.TargetIndex < 0) self.TargetIndex = FindTarget(world, self.Position);
+
+            if (Archetype.ThreatRetarget)
+            {
+                if (self.RetargetTimer > 0)
+                {
+                    self.RetargetTimer--;
+                }
+                else
+                {
+                    self.RetargetTimer = SimConfig.RetargetIntervalTicks;
+                    int best = BestThreat(world, self.Position);
+                    if (best >= 0) self.TargetIndex = best;
+                }
+            }
+
+            return self.TargetIndex;
+        }
+
+        private static bool IsLivePlayer(SimWorld world, int index) =>
+            index < world.Bodies.Length && world.Bodies[index].Active && world.Bodies[index].Kind == BodyKind.Player;
+
+        /// <summary>The live BaseAI.GetBestTarget, over the threat each player carries.</summary>
+        private static int BestThreat(SimWorld world, FixVector3 from)
+        {
+            int best = -1;
+            Fix64 bestScore = Fix64.Zero;
+
+            for (int i = 0; i < world.Bodies.Length; i++)
+            {
+                ref SimBody p = ref world.Bodies[i];
+                if (!p.Active || p.Kind != BodyKind.Player || p.ThreatTotal <= Fix64.Zero) continue;
+
+                Fix64 score = p.ThreatTotal * SimConfig.ThreatTotalWeight;
+                if (world.Tick - p.LastThreatTick <= SimConfig.ThreatRecentWindowTicks)
+                    score += p.ThreatRecent * SimConfig.ThreatRecentWeight;
+
+                Fix64 distance = (p.Position - from).Flat.Magnitude;
+                score += Fix64.Clamp(SimConfig.ThreatProximityRange - distance, Fix64.Zero, SimConfig.ThreatProximityRange);
+
+                if (world.EnemyRandomUnseeded) world.SeedEnemyRandom(SimConfig.EnemyBrainSeed);
+                score += Fix64.FromInt((int)(world.NextEnemyRandom() % 1024u)) / Fix64.FromInt(1024) * SimConfig.ThreatJitter;
+
+                if (best >= 0 && score <= bestScore) continue;
+                bestScore = score;
+                best = i;
+            }
+
+            return best;
         }
 
         private EnemyIntent ThinkCitizen(SimWorld world, ref SimBody self, int threat, IWanderSource wander)
@@ -388,6 +538,39 @@ namespace TW.Sandbox.Sim
         {
             int v = (int)(world.NextEnemyRandom() % 2049u) - 1024;
             return Fix64.FromInt(v) / Fix64.FromInt(1024);
+        }
+    }
+
+    /// <summary>Deterministic angle helpers for config conversion (never per tick): pure Fix64, no float trig.</summary>
+    public static class FixAngles
+    {
+        private static readonly Fix64 DegToRad = Fix64.FromDouble(System.Math.PI / 180.0);
+
+        /// <summary>
+        /// cos(degrees) by a Taylor series in Fix64 after folding into [0, 90]. Integer arithmetic only, so
+        /// every peer gets the same bits from the same authored angle. Error well under 1e-4.
+        /// </summary>
+        public static Fix64 CosDegrees(Fix64 degrees)
+        {
+            Fix64 d = Fix64.Abs(degrees);
+            Fix64 full = Fix64.FromInt(360);
+            while (d >= full) d -= full;
+            if (d > Fix64.FromInt(180)) d = full - d;
+
+            // Fold onto [0, 90] (cos(180 - x) = -cos x) so the series stays short and accurate.
+            bool negate = d > Fix64.FromInt(90);
+            if (negate) d = Fix64.FromInt(180) - d;
+
+            Fix64 x = d * DegToRad;
+            Fix64 x2 = x * x;
+            Fix64 term = Fix64.One;
+            Fix64 sum = Fix64.One;
+            for (int n = 1; n <= 7; n++)
+            {
+                term = -term * x2 / Fix64.FromInt((2 * n - 1) * (2 * n));
+                sum += term;
+            }
+            return negate ? -sum : sum;
         }
     }
 }

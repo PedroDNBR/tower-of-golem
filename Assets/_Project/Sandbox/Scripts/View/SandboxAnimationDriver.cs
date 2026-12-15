@@ -14,6 +14,7 @@ namespace TW.Sandbox.View
         [Tooltip("Index into SandboxSimRunner's Attack Tables.")]
         public int attackId;
         public AnimationClip clip;
+        public bool reversed;
     }
 
     /// <summary>
@@ -72,6 +73,26 @@ namespace TW.Sandbox.View
         private float walkLength;
 
         private readonly Dictionary<int, AnimationClipPlayable> attackPlayables = new();
+        private readonly HashSet<int> reversedAttacks = new();
+
+        /// <summary>True when no attack clips were assigned on the prefab, so the view should supply them.</summary>
+        public bool NeedsAttackClips => attacks == null || attacks.Length == 0;
+
+        /// <summary>
+        /// Takes the attack clips from the runner's attack tables (id = the sim's attack id), so the prefab
+        /// does not need a hand-kept list that silently goes stale when the table order changes.
+        /// </summary>
+        public void UseAttackClips(AttackClip[] clips)
+        {
+            attacks = clips ?? Array.Empty<AttackClip>();
+            if (animator == null || !isActiveAndEnabled) return;
+            if (graph.IsValid()) graph.Destroy();
+            attackPlayables.Clear();
+            reversedAttacks.Clear();
+            connectedAttackId = -1;
+            Ready = false;
+            BuildGraph();
+        }
         private int connectedAttackId = -1;
 
         private float attackWeight;
@@ -99,6 +120,7 @@ namespace TW.Sandbox.View
         {
             if (graph.IsValid()) graph.Destroy();
             attackPlayables.Clear();
+            reversedAttacks.Clear();
             Ready = false;
         }
 
@@ -153,6 +175,7 @@ namespace TW.Sandbox.View
                 playable.SetApplyFootIK(false);
                 playable.Pause(); // time is set by hand, never auto-advanced
                 attackPlayables[entry.attackId] = playable;
+                if (entry.reversed) reversedAttacks.Add(entry.attackId);
             }
 
             locoMixer.SetInputWeight(0, 1f);
@@ -242,6 +265,7 @@ namespace TW.Sandbox.View
             AnimationClipPlayable playable = attackPlayables[attackId];
             float clipLength = playable.GetAnimationClip().length;
             double time = frameCount <= 1 ? 0.0 : (double)frame / frameCount * clipLength;
+            if (reversedAttacks.Contains(attackId)) time = clipLength - time;
             playable.SetTime(time);
         }
 

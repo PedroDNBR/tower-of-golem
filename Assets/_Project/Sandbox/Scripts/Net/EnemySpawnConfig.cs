@@ -23,6 +23,10 @@ namespace TW.Sandbox.Net
         [Tooltip("Index into the runner's Hurtbox Sets, or -1 for a plain sphere body.")]
         public int hurtboxId;
 
+        [Tooltip("Authored moveset (attacks + how it picks them). Overrides the built-in archetype for this " +
+                 "kind; its attacks join the runner's attack library automatically.")]
+        public EnemyMovesetAsset moveset;
+
         public FixVector3 ToSimPosition() => new FixVector3(
             Fix64.FromFloat(position.x),
             SimConfig.EnemyRadius,
@@ -30,7 +34,19 @@ namespace TW.Sandbox.Net
 
         /// <summary>Order-sensitive fingerprint, so a mismatched layout is detectable across peers.</summary>
         public int Fingerprint() =>
-            ((byte)kind * 397) ^ position.x.GetHashCode() ^ (position.y.GetHashCode() * 31) ^ (hurtboxId * 7919);
+            ((byte)kind * 397) ^ position.x.GetHashCode() ^ (position.y.GetHashCode() * 31) ^ (hurtboxId * 7919) ^
+            (moveset != null ? StableHash(moveset.name) * 104729 : 0);
+
+        /// <summary>String.GetHashCode is randomised per process; this one is the same on every peer.</summary>
+        private static int StableHash(string text)
+        {
+            unchecked
+            {
+                int hash = 23;
+                foreach (char c in text) hash = hash * 31 + c;
+                return hash;
+            }
+        }
 
         public static EnemyArchetype ArchetypeFor(EnemyArchetypeKind kind) => kind switch
         {

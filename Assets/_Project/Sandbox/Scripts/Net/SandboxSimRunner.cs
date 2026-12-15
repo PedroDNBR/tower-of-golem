@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using TW.Sandbox.Sim;
+using TW.Sandbox.View;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -81,21 +82,66 @@ namespace TW.Sandbox.Net
         [SerializeField, Range(1, 20)] private int inputLeadTicks = 6;
 
         /// <summary>Animator state for an attack, taken from the baked asset. Null when unmapped.</summary>
-        public string AttackStateName(int attackId) =>
-            attackTables != null && attackId >= 0 && attackId < attackTables.Length && attackTables[attackId] != null
-                ? attackTables[attackId].ResolveStateName()
-                : null;
+        public string AttackStateName(int attackId) => TableAsset(attackId)?.ResolveStateName();
 
         /// <summary>Baked length of an attack in ticks; lets the view map a sim frame onto clip time.</summary>
-        public int AttackFrameCount(int attackId) =>
-            attackTables != null && attackId >= 0 && attackId < attackTables.Length && attackTables[attackId] != null
-                ? attackTables[attackId].FrameCount
-                : 0;
+        public int AttackFrameCount(int attackId) => TableAsset(attackId)?.FrameCount ?? 0;
 
-        public float AttackBlendTime(int attackId) =>
-            attackTables != null && attackId >= 0 && attackId < attackTables.Length && attackTables[attackId] != null
-                ? attackTables[attackId].blendTime
-                : 0.05f;
+        public float AttackBlendTime(int attackId) => TableAsset(attackId)?.blendTime ?? 0.05f;
+
+        private AttackTableAsset TableAsset(int attackId)
+        {
+            AttackTableAsset[] tables = EffectiveAttackTables;
+            return attackId >= 0 && attackId < tables.Length ? tables[attackId] : null;
+        }
+
+        private AttackTableAsset[] effectiveAttackTables;
+
+        /// <summary>
+        /// The attack library as the sim sees it: the Attack Tables list, then every table an enemy's moveset
+        /// uses that the list does not already hold, in spawn order. An attack's id is its index here. The
+        /// order depends only on serialized config, so every peer derives the same ids, and a moveset never
+        /// needs its attacks hand-copied into the runner's list.
+        /// </summary>
+        public AttackTableAsset[] EffectiveAttackTables
+        {
+            get
+            {
+                if (effectiveAttackTables != null) return effectiveAttackTables;
+
+                var list = new System.Collections.Generic.List<AttackTableAsset>(attackTables ?? new AttackTableAsset[0]);
+                void Include(AttackTableAsset table)
+                {
+                    if (table != null && !list.Contains(table)) list.Add(table);
+                }
+
+                if (enemies != null)
+                {
+                    foreach (EnemySpawnConfig enemy in enemies)
+                    {
+                        if (enemy.moveset == null) continue;
+                        foreach (EnemyMovesetAsset.Move move in enemy.moveset.moves) Include(move.attack);
+                        Include(enemy.moveset.recoverWeapon);
+                    }
+                }
+
+                effectiveAttackTables = list.ToArray();
+                return effectiveAttackTables;
+            }
+        }
+
+        /// <summary>Attack clips for a Playables driver whose prefab lists none: id, clip and direction per table.</summary>
+        public AttackClip[] BuildAttackClips()
+        {
+            AttackTableAsset[] tables = EffectiveAttackTables;
+            var clips = new System.Collections.Generic.List<AttackClip>(tables.Length);
+            for (int i = 0; i < tables.Length; i++)
+            {
+                if (tables[i] == null || tables[i].sourceClip == null) continue;
+                clips.Add(new AttackClip { attackId = i, clip = tables[i].sourceClip, reversed = tables[i].reversed });
+            }
+            return clips.ToArray();
+        }
 
         public int MaxPlayers => Mathf.Max(1, maxPlayers);
 
@@ -299,7 +345,7 @@ namespace TW.Sandbox.Net
 
             inputSource = GetComponent<ISandboxInputSource>() ?? new NullInputSource();
 
-            attacks = AttackTableAsset.BuildLibrary(attackTables);
+            attacks = AttackTableAsset.BuildLibrary(EffectiveAttackTables);
             hurtboxes = HurtboxSetAsset.BuildLibrary(hurtboxSets);
             projectiles = ProjectileConfigAsset.BuildLibrary(projectileConfigs);
             projectilePrefabs = BuildProjectilePrefabs(projectileConfigs);
@@ -561,8 +607,15 @@ namespace TW.Sandbox.Net
 
             if (enemies == null) return director;
 
+            AttackTableAsset[] tables = EffectiveAttackTables;
             for (int i = 0; i < enemies.Length; i++)
-                director.Add(PlayerSlots + i, EnemySpawnConfig.ArchetypeFor(enemies[i].kind));
+            {
+                EnemySpawnConfig enemy = enemies[i];
+                EnemyArchetype archetype = enemy.moveset != null
+                    ? enemy.moveset.ToRuntime(enemy.kind, table => System.Array.IndexOf(tables, table))
+                    : EnemySpawnConfig.ArchetypeFor(enemy.kind);
+                director.Add(PlayerSlots + i, archetype);
+            }
 
             return director;
         }

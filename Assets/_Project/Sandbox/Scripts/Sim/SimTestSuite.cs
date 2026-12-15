@@ -22,11 +22,11 @@ namespace TW.Sandbox.Sim
     /// Engine-independent tests for the netcode invariants. Runs headless in a console and inside Unity,
     /// so a reconciliation regression fails in the console instead of being eyeballed in two editors.
     /// </summary>
-    public static class SimTestSuite
+    public static partial class SimTestSuite
     {
         public static List<SimTestResult> RunAll()
         {
-            return new List<SimTestResult>
+            var results = new List<SimTestResult>
             {
                 DeterminismSameInputs(),
                 LongRunFullPipelineDeterminism(),
@@ -102,6 +102,8 @@ namespace TW.Sandbox.Sim
                 FallenPlayerIsCaughtNotLostToTheVoid(),
                 LateOneShotStillFires(),
             };
+            results.AddRange(FireGuardianParityTests());
+            return results;
         }
 
         public static string Format(List<SimTestResult> results)
@@ -1130,8 +1132,10 @@ namespace TW.Sandbox.Sim
 
             for (int tick = 0; tick < 40; tick++) world.Step(empty);
 
+            // Detected by health, not knockback: the original's hits push nothing (AttackKnockback 0).
             Fix64 knockedTo = world.Bodies[player].Velocity.Flat.Magnitude;
-            bool wasHit = knockedTo > Fix64.One;
+            Fix64 healthAfter = world.Bodies[player].Health;
+            bool wasHit = healthAfter < world.Bodies[player].MaxHealth;
 
             // One swing must not hit the same player on every live frame.
             int hits = CountBits(world.Bodies[boss].AttackHitMask);
@@ -1144,7 +1148,8 @@ namespace TW.Sandbox.Sim
                     false, "attack state did not survive a snapshot round trip");
 
             for (int tick = 0; tick < 40; tick++) world.Step(empty);
-            bool replayMatches = Fix64.Abs(world.Bodies[player].Velocity.Flat.Magnitude - knockedTo) == Fix64.Zero;
+            bool replayMatches = Fix64.Abs(world.Bodies[player].Velocity.Flat.Magnitude - knockedTo) == Fix64.Zero &&
+                                 world.Bodies[player].Health == healthAfter;
 
             return new SimTestResult("Baked attack hits once and survives rollback",
                 wasHit && hitOnce && replayMatches,
