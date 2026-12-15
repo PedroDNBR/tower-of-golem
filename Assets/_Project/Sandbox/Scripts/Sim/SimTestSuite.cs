@@ -2665,7 +2665,9 @@ namespace TW.Sandbox.Sim
 
             // Centre over tri 0, just across the diagonal, above the plane and dipping through it.
             var center = new FixVector3(Fix64.FromFloat(0.2f), Fix64.FromFloat(0.3f), Fix64.FromFloat(-0.2f));
-            bool hit = mesh.SphereContact(1, center, SimConfig.PlayerRadius,
+            // A fixed 0.5 m ball: the geometry above is laid out for it, and this tests the mesh routine,
+            // not the player tuning (a smaller PlayerRadius would simply not reach the seam).
+            bool hit = mesh.SphereContact(1, center, Fix64.FromFloat(0.5f),
                 out FixVector3 n, out Fix64 _);
 
             bool up = hit && n.Y > Fix64.FromFloat(0.9f);

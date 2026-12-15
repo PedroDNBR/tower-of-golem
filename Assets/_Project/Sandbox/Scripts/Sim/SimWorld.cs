@@ -206,6 +206,7 @@ namespace TW.Sandbox.Sim
             }
 
             ApplyTraction();
+            ClampPlayerSpin();
 
             EvaluateAttacks();
             FollowAttachments();
@@ -539,29 +540,37 @@ namespace TW.Sandbox.Sim
         {
             FixVector3 moveDir = ResolveMoveDirection(body, input);
 
-            // Torque drives the ball; friction at the ground turns spin into motion.
-            // Rolling a sphere about Cross(up, dir) moves it along dir.
-            Fix64 spinBefore = body.AngularVelocity.Magnitude;
-            FixVector3 torqueAxis = FixVector3.Cross(FixVector3.Up, moveDir);
-            body.AngularVelocity += torqueAxis * (SimConfig.TorqueAccel * SimConfig.DeltaTime);
-
-            // The cap limits SELF-PROPULSION, not momentum you already carry. Clamping the raw magnitude
-            // also killed knockbacks: a ram or shove that spins the ball past the cap (so traction can roll
-            // it fast) would be dragged straight back to walking speed. So never clamp below the spin the
-            // body already had - input just cannot push past the cap on its own.
-            Fix64 ceiling = Fix64.Max(SimConfig.MaxAngularSpeed, spinBefore);
-            if (body.AngularVelocity.Magnitude > ceiling)
-                body.AngularVelocity = body.AngularVelocity.Normalized * ceiling;
-
             bool grounded = TryGroundNormal(body, out FixVector3 groundNormal);
 
-            if (input.Jump && grounded)
-                body.Velocity = new FixVector3(body.Velocity.X, SimConfig.JumpSpeed, body.Velocity.Z);
+            // Torque drives the ball; friction at the ground turns spin into motion.
+            // Rolling a sphere about Cross(up, dir) moves it along dir. Like the live PlayerMovement.Movement,
+            // only on the ground: there is no air control.
+            if (grounded)
+            {
+                Fix64 spinBefore = body.AngularVelocity.Magnitude;
+                FixVector3 torqueAxis = FixVector3.Cross(FixVector3.Up, moveDir);
+                body.AngularVelocity += torqueAxis * (SimConfig.TorqueAccel * SimConfig.DeltaTime);
+
+                // The cap limits SELF-PROPULSION, not momentum you already carry. Clamping the raw magnitude
+                // also killed knockbacks: a ram or shove that spins the ball past the cap (so traction can roll
+                // it fast) would be dragged straight back to walking speed. So never clamp below the spin the
+                // body already had - input just cannot push past the cap on its own.
+                Fix64 ceiling = Fix64.Max(SimConfig.MaxAngularSpeed, spinBefore);
+                if (body.AngularVelocity.Magnitude > ceiling)
+                    body.AngularVelocity = body.AngularVelocity.Normalized * ceiling;
+            }
 
             // Dash stamina regens every tick (capped) and gates the dash, so it cannot be spammed - mirrors
             // the live PlayerMovement's dashTimerCount. Part of the body state, so it rolls back cleanly.
             body.DashStamina += SimConfig.DashRegenPerSecond * SimConfig.DeltaTime;
             if (body.DashStamina > SimConfig.DashMaxStamina) body.DashStamina = SimConfig.DashMaxStamina;
+
+            // The live jump spends the same stamina as the dash (PlayerMovement.Jump -> ConsumeStamina).
+            if (input.Jump && grounded && body.DashStamina >= SimConfig.DashCost)
+            {
+                body.DashStamina -= SimConfig.DashCost;
+                body.Velocity = new FixVector3(body.Velocity.X, SimConfig.JumpSpeed, body.Velocity.Z);
+            }
 
             if (input.Dash && moveDir.SqrMagnitude > Fix64.Zero && body.DashStamina >= SimConfig.DashCost)
             {
@@ -737,6 +746,24 @@ namespace TW.Sandbox.Sim
         /// untouched and only the wheelspin disappears. Airborne bodies and the bounce (normal) direction
         /// are never touched.
         /// </summary>
+        /// <summary>
+        /// PhysX caps a Rigidbody's spin at maxAngularVelocity (7 rad/s, the live ball's value) after every
+        /// step, whatever put it there. That cap is why a live dash or shove dies out so fast: friction keeps
+        /// converting the extra speed into spin the cap then throws away, until the ball is just rolling at
+        /// 7 * radius. The input-side cap alone never clamped spin the ball already carried, so dashes and
+        /// rams coasted far further than in the original game (measured by the parity probe).
+        /// </summary>
+        private void ClampPlayerSpin()
+        {
+            for (int i = 0; i < Bodies.Length; i++)
+            {
+                ref SimBody body = ref Bodies[i];
+                if (!body.Active || body.Kind != BodyKind.Player) continue;
+                if (body.AngularVelocity.Magnitude > SimConfig.MaxAngularSpeed)
+                    body.AngularVelocity = body.AngularVelocity.Normalized * SimConfig.MaxAngularSpeed;
+            }
+        }
+
         private void ApplyTraction()
         {
             if (SimConfig.RollGrip == Fix64.Zero) return;

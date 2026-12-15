@@ -291,10 +291,13 @@ namespace TW.Sandbox.Sim
 
         /// <summary>
         /// Rolling speed is exactly this times the radius, because a rolling sphere satisfies v = w * r.
-        /// At 7 rad/s with r = 0.5 the ball tops out at 3.5 m/s. Raising this is the single biggest lever
-        /// on how fast the ball ends up going.
+        /// Raising this is the single biggest lever on how fast the ball ends up going.
+        /// The live Rigidbody's cap is 7, but a PhysX ball does not roll cleanly: it hops and slips at the
+        /// contact, and the parity probe measured it moving at ~2.2-2.4 m/s on a flat floor while spinning at
+        /// 7 rad/s (r 0.392 would give 2.74). The sim ball rolls without slipping, so 5.9 (2.31 m/s) is the
+        /// cap that gives the original's actual ground speed.
         /// </summary>
-        public static readonly Fix64 MaxAngularSpeed = Fix64.FromFloat(7f);
+        public static readonly Fix64 MaxAngularSpeed = Fix64.FromFloat(5.9f);
 
         /// <summary>
         /// Rolling resistance - and THE lever on how fast the ball coasts to a stop. Once the ball rolls
@@ -302,6 +305,8 @@ namespace TW.Sandbox.Sim
         /// free-rolling ball; this is the only thing that bleeds its speed. Think of it as the roughness of
         /// a real, imperfect sphere: 0.05 mirrors the live Rigidbody's angular drag (barely slows, ~5%/s),
         /// higher stops it faster (0.3 ~= 26%/s, 0.6 ~= 45%/s). Tune here, not on the friction.
+        /// 0.6 matches the original's coast on a flat floor (parity probe: ~2.9 s worth of starting speed
+        /// travelled in the first 4 s after letting go, live and sim alike).
         /// </summary>
         public static readonly Fix64 AngularDamping = Fix64.FromFloat(0.6f);
 
@@ -311,8 +316,10 @@ namespace TW.Sandbox.Sim
         /// </summary>
         public static readonly Fix64 LinearDamping = Fix64.Zero;
 
-        public static readonly Fix64 JumpSpeed = Fix64.FromFloat(5f);
-        public static readonly Fix64 DashSpeed = Fix64.FromFloat(5f);
+        // Live PlayerGroup.prefab values (PlayerMovement.jump / dash NetworkVariables), not the code defaults
+        // of 5: the prefab overrides them. Both are impulses on a 1 kg ball, so they are speeds here.
+        public static readonly Fix64 JumpSpeed = Fix64.FromFloat(5.5f);
+        public static readonly Fix64 DashSpeed = Fix64.FromFloat(6.6f);
 
         // Dash is STAMINA-gated, mirroring the live PlayerMovement so it cannot be spammed (dash 5,
         // dashTime/max 1.3, dashCost 0.5, dashRegen 0.5/s). Stamina regens every tick and each dash spends
@@ -348,7 +355,8 @@ namespace TW.Sandbox.Sim
         /// </summary>
         public static readonly Fix64 GroundNormalMinY = Fix64.FromFloat(0.5f);
 
-        public static readonly Fix64 PlayerRadius = Fix64.FromFloat(0.5f);
+        // The live ball's SphereCollider in world metres, as LiveParityProbe measured it in TestBossArena.
+        public static readonly Fix64 PlayerRadius = Fix64.FromFloat(0.392f);
         public static readonly Fix64 PlayerRestitution = Fix64.FromFloat(0.25f);
         public static readonly Fix64 PlayerFriction = Fix64.FromFloat(0.6f);
         public static readonly Fix64 PlayerInvMass = Fix64.One;
@@ -530,8 +538,11 @@ namespace TW.Sandbox.Sim
         /// reversal. This closes that gap. 0 = pure physics (slidey, peels out); 1 = perfectly locked
         /// rolling (tightest, no slip ever). It only touches tangential slip while grounded, so momentum
         /// and bounces are untouched - only the wheelspin goes. Tune to taste.
+        /// 0.15 is the parity value: the original is plain PhysX friction (no extra grip), so a dash there
+        /// keeps nearly all of its 6.6 m/s on the first frame and slides ~3.3 m in a second; 0.5 ate a
+        /// third of that on contact. Expect a little more peel-out on hard reversals, like the original.
         /// </summary>
-        public static readonly Fix64 RollGrip = Fix64.FromFloat(0.5f);
+        public static readonly Fix64 RollGrip = Fix64.FromFloat(0.15f);
 
         public const int MaxBodies = 64;
         public const int SolverIterations = 4;
