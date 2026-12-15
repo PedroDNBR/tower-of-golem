@@ -130,8 +130,8 @@ namespace TW
             Rigidbody rigid = playerMovement.GetRigidbody();
             if (rigid == null) return;
 
-            cachedRigidbodyVelocity = rigid.velocity;
-            rigid.velocity = Vector3.zero;
+            cachedRigidbodyVelocity = rigid.linearVelocity;
+            rigid.linearVelocity = Vector3.zero;
         }
 
         private void ContinueMovement()
@@ -142,7 +142,7 @@ namespace TW
             Rigidbody rigid = playerMovement.GetRigidbody();
             if (rigid == null) return;
 
-            rigid.velocity = cachedRigidbodyVelocity;
+            rigid.linearVelocity = cachedRigidbodyVelocity;
             cachedRigidbodyVelocity = Vector3.zero;
         }
 
@@ -210,7 +210,7 @@ namespace TW
             Rigidbody rb = GetComponent<Rigidbody>();
             if (rb != null)
             {
-                rb.velocity = Vector3.zero;
+                rb.linearVelocity = Vector3.zero;
                 rb.isKinematic = true;
             }
 
